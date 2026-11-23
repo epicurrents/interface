@@ -192,12 +192,17 @@ export default defineComponent({
     },
     watch: {
         dimensions () {
-            // Trace heights are "cheap" to update, so do that on every change
-            if (this.dimensions[1] !== this.lastHeight) {
+            // A width change must resize the plot here too: on a page of fixed seconds it changes the pixels per
+            // second but not the view range, so the view range watcher, which resizes otherwise, never runs.
+            if (this.dimensions[0] !== this.lastWidth || this.dimensions[1] !== this.lastHeight) {
                 this.resize()
+            }
+            // Trace heights are "cheap" to update, so do that on every height change.
+            if (this.dimensions[1] !== this.lastHeight) {
                 this.updateTraceHeights()
             }
             this.lastHeight = this.dimensions[1]
+            this.lastWidth = this.dimensions[0]
         },
         pxPerSecond () {
             this.drawPlot()
