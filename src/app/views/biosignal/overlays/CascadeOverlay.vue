@@ -146,10 +146,11 @@ export default defineComponent({
     inset: 0;
     pointer-events: none;
 }
+/* Orange, apart from the blue of signal selections and annotations and the dark red of the cursors. */
 .indicator {
     position: absolute;
-    background-color: rgba(64, 144, 220, 0.15);
-    border-left: 1px solid rgba(64, 144, 220, 0.55);
-    border-right: 1px solid rgba(64, 144, 220, 0.55);
+    background-color: rgba(255, 150, 30, 0.12);
+    border-left: 1px solid rgba(230, 120, 0, 0.6);
+    border-right: 1px solid rgba(230, 120, 0, 0.6);
 }
 </style>
