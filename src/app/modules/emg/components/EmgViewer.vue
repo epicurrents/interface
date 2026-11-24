@@ -90,6 +90,7 @@
                             ></div>
                             <!-- Cursors must come after the plot element to be placed on top of it -->
                             <vertical-cursors ref="cursors"
+                                :cascade="cascadeMontage"
                                 :overlay="overlay"
                                 :pxPerSecond="pxPerSecond"
                                 :viewRange="secPerPage"
@@ -270,7 +271,9 @@ export default defineComponent({
             activeSelection,
             borderWidth,
             contextMenu,
-            cursors: cursors as Ref<{ disable: () => void, enable: () => void, setCursorPos: (n: number) => void }>,
+            cursors: cursors as Ref<{
+                disable: () => void, enable: () => void, setCursorPos: (n: number) => void, updateCursors: () => void
+            }>,
             dragAction,
             overlay,
             plotSelections,
@@ -414,6 +417,8 @@ export default defineComponent({
             if (cascade) {
                 (cascade as { rowCount: number }).rowCount = this.SETTINGS.cascade.rowCount
                 this.activeMontageVersion++
+                // The rows are rebuilt in place, so the cursor overlay sees no new cascade to follow.
+                this.cursors?.updateCursors()
             }
         },
         /** Follow the module's active cursor tool, restyling the plot surfaces to match. */

@@ -120,6 +120,7 @@
                             ></div>
                             <!-- Cursors must come after the plot element to be placed on top of it -->
                             <vertical-cursors ref="cursors"
+                                :cascade="cascadeMontage"
                                 :overlay="overlay"
                                 :pxPerSecond="pxPerSecond"
                                 :viewRange="viewRange"

@@ -14,6 +14,10 @@
             @pointerdown.prevent="handleCursorPointerdown($event)"
         >
             <div :style="mainCursorStyles"></div>
+            <div v-if="rowBand"
+                class="cascade-row-line"
+                :style="cascadeRowLineStyles"
+            ></div>
         </div>
     </div>
 </template>
@@ -21,18 +25,29 @@
 <script lang="ts">
 import { defineComponent, PropType, reactive, Ref, ref } from "vue"
 import { T } from "#i18n"
-import { BiosignalChannelMarker, BiosignalCursor } from "@epicurrents/core/types"
+import { BiosignalCascadeMontage, BiosignalChannelMarker, BiosignalCursor } from "@epicurrents/core/types"
 import { settingsColorToRgba } from "@epicurrents/core/util"
 import { useStore } from "vuex"
 import { useBiosignalContext } from "#config"
 import type { OverlayPointerEventMeta, PointerEventOverlay } from "#app/overlays/PointerEventOverlay.vue"
+import { cascadeRowBands, rowAtY, type RowBand } from "#app/views/biosignal/cascadeRows"
 import { Log } from "scoped-event-log"
 
 const CURSOR_MARGIN = 6
+/** Opacity of the main cursor over the cascade rows other than the one it reads its time on. */
+const OTHER_ROWS_OPACITY = 0.35
 
 export default defineComponent({
     name: 'VerticalCursors',
     props: {
+        /**
+         * The active cascade, when the view is one. The main cursor's time is then read on one row, the one the pointer
+         * is over while it is dragged, and the cursor is drawn at full strength on that row and faintly on the others.
+         */
+        cascade: {
+            type: Object as PropType<BiosignalCascadeMontage | null>,
+            default: null,
+        },
         displayMainCursor: {
             type: Boolean,
             default: true,
@@ -53,11 +68,13 @@ export default defineComponent({
     setup () {
         const store = useStore()
         const cursors = ref([]) as Ref<BiosignalCursor[]>
+        const cursorRow = ref(0)
         const cursorsDraggable = ref(true)
         const dragging = ref(false)
         const mainCursorMoved = ref(false)
         const mainCursorPos = ref(0)
         const markers = reactive([] as BiosignalChannelMarker[][])
+        const rowBand = ref(null as RowBand | null)
         // Template refs
         const component = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         const cursorDivs = ref([]) as Ref<HTMLDivElement[]>
@@ -67,12 +84,14 @@ export default defineComponent({
         // Unsubscribe from store mutations
         const unsubscribe = ref(null as (() => void) | null)
         return {
+            cursorRow,
             cursors,
             cursorsDraggable,
             dragging,
             mainCursorMoved,
             mainCursorPos,
             markers,
+            rowBand,
             // Template refs
             component,
             cursorDivs,
@@ -88,11 +107,26 @@ export default defineComponent({
         }
     },
     watch: {
+        cascade () {
+            this.updateCursors()
+        },
         viewRange () {
             this.updateCursors()
         },
     },
     computed: {
+        cascadeRowLineStyles (): string {
+            if (!this.rowBand) {
+                return ''
+            }
+            const styles = [
+                `top: ${this.rowBand.top}px`,
+                `height: ${this.rowBand.height}px`,
+                `width: ${this.SETTINGS.cursor.main.width}px`,
+                `background-color: ${settingsColorToRgba(this.SETTINGS.cursor.main.color)}`,
+            ]
+            return styles.join(';')
+        },
         cursorHorizontalPadding (): string {
             return `${CURSOR_MARGIN}px`
         },
@@ -115,7 +149,14 @@ export default defineComponent({
                 `width: ${this.SETTINGS.cursor.main.width}px`,
                 `background-color: ${settingsColorToRgba(this.SETTINGS.cursor.main.color)}`,
             ]
+            if (this.rowBand) {
+                styles.push(`opacity: ${OTHER_ROWS_OPACITY}`)
+            }
             return styles.join(';')
+        },
+        /** Seconds the main cursor can reach from the view start: the whole stack in a cascade, else the page. */
+        visibleReach (): number {
+            return this.cascade?.pageStep || this.viewRange
         },
     },
     methods: {
@@ -163,8 +204,18 @@ export default defineComponent({
             } else if (this.displayMainCursor && this.mainCursor) {
                 // Main cursor. Signal the grab so a consumer can react (e.g. stop media playback before a drag).
                 this.$emit('main-cursor-grab')
-                const pointerMove = (left: number, _top: number, _meta: OverlayPointerEventMeta) => {
-                    const rangeFromEnd = this.RESOURCE.totalDuration - this.RESOURCE.viewStart
+                // In a cascade the cursor follows the pointer from row to row, so the row is read from the pointer's
+                // height in this component, which need not share its top with the overlay.
+                const originY = this.component.getBoundingClientRect().top
+                if (this.cascade) {
+                    this.cursorRow = this.rowAtPointer(event.clientY - originY)
+                }
+                const pointerMove = (left: number, _top: number, meta: OverlayPointerEventMeta) => {
+                    if (this.cascade && meta.event) {
+                        this.cursorRow = this.rowAtPointer(meta.event.clientY - originY)
+                    }
+                    const rowStart = this.rowStart()
+                    const rangeFromEnd = this.RESOURCE.totalDuration - rowStart
                     // Clamp to the data end and keep the line's right edge inside the
                     // viewport — by its real width (cursor.main.width), matching the
                     // updateCursors clamp — so it never drags down to a hard-to-grab
@@ -174,14 +225,15 @@ export default defineComponent({
                         rangeFromEnd * this.pxPerSecond,
                         this.viewRange * this.pxPerSecond - this.SETTINGS.cursor.main.width
                     )
-                    if (leftPos <= CURSOR_MARGIN) {
+                    if (leftPos <= CURSOR_MARGIN && this.cursorRow === 0) {
                         // Treat cursor as returned to start position.
                         this.mainCursorMoved = false
                     } else {
                         this.mainCursorMoved = true
                     }
                     this.mainCursor!.style.left = `${leftPos - CURSOR_MARGIN}px`
-                    this.mainCursorPos = this.RESOURCE.viewStart + leftPos / this.pxPerSecond
+                    this.mainCursorPos = rowStart + leftPos / this.pxPerSecond
+                    this.updateRowBand()
                     this.$emit('main-cursor-position', this.mainCursorPos)
                 }
                 this.overlay.trackPointer(event, { move: pointerMove })
@@ -222,7 +274,7 @@ export default defineComponent({
                 // and it vanishes off the left. This mirrors the bound the drag
                 // handler applies.
                 const maxPos = Math.min(
-                    this.RESOURCE.viewStart + this.viewRange,
+                    this.RESOURCE.viewStart + this.visibleReach,
                     this.RESOURCE.totalDuration
                 )
                 this.mainCursorMoved = true
@@ -235,10 +287,49 @@ export default defineComponent({
             }
             this.updateCursors()
         },
+        /**
+         * The cascade row at a height in pixels from the top of this component, up to the last row the recording
+         * reaches: the rows after it hold no time to place the cursor at.
+         */
+        rowAtPointer (y: number) {
+            const row = rowAtY(this.rowBands(), y)
+            const last = this.cascade?.getRowAtTime(this.RESOURCE.totalDuration - 1e-9) ?? -1
+            return last < 0 ? row : Math.min(row, last)
+        },
+        /** The band of each cascade row in this component, or none outside a cascade. */
+        rowBands () {
+            if (!this.cascade) {
+                return []
+            }
+            return cascadeRowBands(this.cascade.channels.map(c => c.offset), this.component.clientHeight)
+        },
+        /**
+         * The row of a cascade that the main cursor's time falls on. The row the cursor already reads is kept while the
+         * time lies on it, including at its end, which is also the start of the next row.
+         */
+        rowOfTime (time: number) {
+            if (!this.cascade) {
+                return 0
+            }
+            const current = this.cascade.getRowTimeRange(this.cursorRow)
+            if (current && time >= current[0] && time <= current[1]) {
+                return this.cursorRow
+            }
+            const row = this.cascade.getRowAtTime(time)
+            return row < 0 ? Math.max(this.cascade.rowCount - 1, 0) : row
+        },
+        /** Recording time at the left edge of the row the main cursor reads its time on. */
+        rowStart () {
+            return this.cascade?.getRowTimeRange(this.cursorRow)?.[0] ?? this.RESOURCE.viewStart
+        },
+        /** Place the full-strength stretch of the main cursor on its cascade row, or remove it outside a cascade. */
+        updateRowBand () {
+            this.rowBand = this.cascade ? this.rowBands()[this.cursorRow] ?? null : null
+        },
         updateCursors () {
             if (this.displayMainCursor && this.mainCursor) {
                 if (
-                    this.RESOURCE.viewStart + this.viewRange < this.mainCursorPos
+                    this.RESOURCE.viewStart + this.visibleReach < this.mainCursorPos
                     || this.RESOURCE.viewStart > this.mainCursorPos
                 ) {
                     // Cursor falls outside the current view range, reset it.
@@ -250,6 +341,8 @@ export default defineComponent({
                     this.mainCursorPos = this.RESOURCE.viewStart
                     this.$emit('main-cursor-position', this.mainCursorPos)
                 }
+                this.cursorRow = this.rowOfTime(this.mainCursorPos)
+                this.updateRowBand()
                 // The main cursor must stay visible while it is enabled. A line on
                 // (or past) the right boundary is clipped/pruned out of sight, so
                 // hard-clamp it so its right edge sits flush at the viewport edge —
@@ -258,7 +351,7 @@ export default defineComponent({
                 // running to the data end. The left side is clamped at 0 only
                 // defensively (the start-of-page position is kept).
                 const lineX = Math.min(
-                    Math.max((this.mainCursorPos - this.RESOURCE.viewStart) * this.pxPerSecond, 0),
+                    Math.max((this.mainCursorPos - this.rowStart()) * this.pxPerSecond, 0),
                     this.viewRange * this.pxPerSecond - this.SETTINGS.cursor.main.width
                 )
                 this.mainCursor.style.left = `${lineX - CURSOR_MARGIN}px`
@@ -340,5 +433,9 @@ export default defineComponent({
     }
         .cursor > div {
             height: 100%;
+        }
+        .cursor > .cascade-row-line {
+            position: absolute;
+            left: v-bind(cursorHorizontalPadding);
         }
 </style>
