@@ -16,9 +16,18 @@ export type CascadeSweep = {
     offset: number
     /** Length of the whole stack in seconds. */
     stackLength: number
+    /** Whether a trace set holds the stack in view; false from a page turn until the new stack is read. */
+    viewRead: boolean
     /** Recording time of the stack in view. */
     viewStart: number
 }
+
+/**
+ * Whether two stack times are the same stack start. A start snapped to the grid and one reached by adding or subtracting
+ * a step differ in the last bits (`stackStart(1.81, 0.3)` is `1.7999999999999998`, `1.5 + 0.3` is `1.8`), so they are
+ * never compared with `===`.
+ */
+const sameStart = (a: number, b: number) => Math.abs(a - b) < 1e-9
 
 /**
  * Start of the stack, or page, holding `time` on the grid of whole steps from zero. Floored on the quotient rather than
@@ -35,17 +44,46 @@ export const stackStart = (time: number, step: number) => {
 }
 
 /**
+ * How long, in seconds, playback runs into the next stack before the page turns. The finished stack stays in view whole
+ * for that long, so it is seen complete, and the new stack appears with its first stretch already drawn. Kept at about
+ * two display frames: under one frame the finished stack may never be drawn, and much longer reads as a stall.
+ */
+export const PAGE_TURN_DELAY = 0.03
+
+/**
+ * The stack to show for a playback position during a sweep. Playback in the first `delay` seconds of the stack after
+ * the one in view keeps the view where it is; any other position shows the stack holding it.
+ * @param position - Playback position in seconds.
+ * @param viewStart - Recording time of the stack in view.
+ * @param step - Length of one stack in seconds.
+ * @param delay - How long playback runs into the next stack before the page turns, in seconds.
+ */
+export const sweepPage = (position: number, viewStart: number, step: number, delay = PAGE_TURN_DELAY) => {
+    const page = stackStart(position, step)
+    const isNext = sameStart(page, viewStart + step)
+    return isNext && position - page < delay ? viewStart : page
+}
+
+/**
  * The linear stack time a trace set draws during a sweep, as `[from, to)`, or null when it draws nothing. The set
  * holding the stack in view draws what has been played of it; with an erase width, the set holding the stack before it
  * draws what lies beyond the blank.
+ *
+ * Until the stack in view has been read, the set holding the stack before it is drawn whole: the sweep reaches the
+ * playback position only once per frame, so the last frame of a stack is never drawn up to its end, and the page turns
+ * with the played part of the new stack already drawn rather than over a blank.
  * @param setStart - Recording time of the stack the set's data was read from, NaN for a set holding none.
  * @param sweep - Where the sweep stands.
  */
 export const sweepRange = (setStart: number, sweep: CascadeSweep): [number, number] | null => {
-    if (setStart === sweep.viewStart) {
+    const isPrevious = sameStart(setStart, sweep.viewStart - sweep.stackLength)
+    if (!sweep.viewRead) {
+        return isPrevious ? [0, sweep.stackLength] : null
+    }
+    if (sameStart(setStart, sweep.viewStart)) {
         return sweep.offset > 0 ? [0, sweep.offset] : null
     }
-    if (sweep.erase > 0 && setStart === sweep.viewStart - sweep.stackLength) {
+    if (sweep.erase > 0 && isPrevious) {
         const from = sweep.offset + sweep.erase
         return from < sweep.stackLength ? [from, sweep.stackLength] : null
     }

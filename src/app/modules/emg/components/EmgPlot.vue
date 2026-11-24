@@ -37,7 +37,7 @@ import { NUMERIC_ERROR_VALUE } from "@epicurrents/core/util"
 import { PointerInteraction } from "#types/interface"
 import { useEmgContext } from "#app/modules/emg"
 import { EmgNavigationKey } from "../types"
-import { rowSpans, stackStart, sweepRange } from "../sweep"
+import { rowSpans, stackStart, sweepPage, sweepRange } from "../sweep"
 import { NO_POINTER_BUTTON_DOWN, resolveDisplayPolarity, steppedSensitivity } from "#util"
 import type {
     OverlayPointerEventMeta,
@@ -938,7 +938,8 @@ export default defineComponent({
          * Set each cascade row's drawn span for the playback position, and redraw when that changes anything.
          *
          * Outside a sweep the stack in view is drawn whole. During one, each set draws the part `sweepRange` gives
-         * it, so a blank runs ahead of the new signal over the old one in overwrite sweep.
+         * it, so a blank runs ahead of the new signal over the old one in overwrite sweep, and a stack just turned
+         * from stays drawn whole until the stack in view has been read.
          */
         updateCascadeReveal (cascade: BiosignalCascadeMontage) {
             const step = cascade.pageStep || 0
@@ -975,7 +976,8 @@ export default defineComponent({
                 apply(sets.current, [0, step])
                 apply(sets.previous, null)
             } else {
-                const sweep = { erase, offset, stackLength: step, viewStart }
+                const viewRead = sets.current.start === viewStart
+                const sweep = { erase, offset, stackLength: step, viewRead, viewStart }
                 apply(sets.current, sweepRange(sets.current.start, sweep))
                 apply(sets.previous, sweepRange(sets.previous.start, sweep))
             }
@@ -1246,7 +1248,13 @@ export default defineComponent({
                 const audioPos = this.RESOURCE.playbackPosition
                 const step = this.pageStep()
                 if (step && audioPos >= 0 && audioPos < this.RESOURCE.totalDuration) {
-                    const audioPage = this.startOffset + stackStart(audioPos - this.startOffset, step)
+                    // A cascade turns its page a moment after playback crosses into the next stack, and meanwhile draws
+                    // the stack in view whole.
+                    const audioPage = this.startOffset + (
+                        this.activeCascade()
+                        ? sweepPage(audioPos - this.startOffset, this.RESOURCE.viewStart - this.startOffset, step)
+                        : stackStart(audioPos - this.startOffset, step)
+                    )
                     if (audioPage !== this.RESOURCE.viewStart) {
                         this.$emit('go-to', audioPage)
                     }

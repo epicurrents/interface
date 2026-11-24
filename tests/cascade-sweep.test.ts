@@ -7,13 +7,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { rowSpans, stackStart, sweepRange } from '../src/app/modules/emg/sweep'
+import { rowSpans, stackStart, sweepPage, sweepRange } from '../src/app/modules/emg/sweep'
 
 /** A stack of four 0.5 s rows starting at 10 s, played to 0.7 s into it. */
 const sweep = (over: Partial<Parameters<typeof sweepRange>[1]> = {}) => ({
     erase: 0,
     offset: 0.7,
     stackLength: 2,
+    viewRead: true,
     viewStart: 10,
     ...over,
 })
@@ -45,11 +46,28 @@ describe('sweepRange', () => {
         expect(sweepRange(NaN, sweep({ erase: 0.05 }))).toBeNull()
     })
 
-    it('treats a set still holding the stack just turned from as the previous one', () => {
-        // The frames between a page turn and the new read: the set filled for the view at 8 is now the previous stack.
+    it('draws the previous stack from just past the blank at the start of a stack', () => {
         const range = sweepRange(8, sweep({ erase: 0.05, offset: 0.01 }))!
         expect(range[0]).toBeCloseTo(0.06, 10)
         expect(range[1]).toBe(2)
+    })
+
+    describe('between a page turn and the read of the new stack', () => {
+        it('draws the stack just turned from whole, clearing or drawing over it', () => {
+            expect(sweepRange(8, sweep({ offset: 0.01, viewRead: false }))).toEqual([0, 2])
+            expect(sweepRange(8, sweep({ erase: 0.05, offset: 0.01, viewRead: false }))).toEqual([0, 2])
+        })
+
+        it('draws the stack turned from whole where its start and the view start minus a step differ', () => {
+            // A view at stackStart(1.81, 0.3), 1.7999999999999998, minus 0.3 is 1.4999999999999998, not 1.5.
+            const view = sweep({ offset: 0.01, stackLength: 0.3, viewRead: false, viewStart: 1.7999999999999998 })
+            expect(sweepRange(1.5, view)).toEqual([0, 0.3])
+        })
+
+        it('hides a set holding any other stack, or none', () => {
+            expect(sweepRange(6, sweep({ offset: 0.01, viewRead: false }))).toBeNull()
+            expect(sweepRange(NaN, sweep({ offset: 0.01, viewRead: false }))).toBeNull()
+        })
     })
 })
 
@@ -91,5 +109,24 @@ describe('stackStart', () => {
     it('leaves the time as it is for a step that is not positive', () => {
         expect(stackStart(1.7, 0)).toBe(1.7)
         expect(stackStart(1.7, NaN)).toBe(1.7)
+    })
+})
+
+describe('sweepPage', () => {
+    it('keeps the stack in view for the delay after playback crosses into the next one', () => {
+        expect(sweepPage(12.1, 10, 2, 0.15)).toBe(10)
+        expect(sweepPage(12.15, 10, 2, 0.15)).toBe(12)
+    })
+
+    it('shows the stack holding the position anywhere else', () => {
+        // Within the stack in view, a seek back, and a seek two stacks ahead, however soon after its start.
+        expect(sweepPage(11.9, 10, 2, 0.15)).toBe(10)
+        expect(sweepPage(8.05, 10, 2, 0.15)).toBe(8)
+        expect(sweepPage(14.05, 10, 2, 0.15)).toBe(14)
+    })
+
+    it('holds where the snapped next stack and the one a step on differ in the last bits', () => {
+        // stackStart(1.81, 0.3) is 1.7999999999999998 while 1.5 + 0.3 is 1.8.
+        expect(sweepPage(1.81, 1.5, 0.3, 0.15)).toBe(1.5)
     })
 })
