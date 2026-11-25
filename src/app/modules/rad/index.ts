@@ -43,6 +43,7 @@ export const radiologyModules = () => {
             useMemoryManager: false,
         },
     }
+    let pane = null as ReturnType<typeof loadAsyncComponent> | null
     const ui: ResourceModuleContext = {
         runtime: {
             moduleName: NAME,
@@ -54,6 +55,11 @@ export const radiologyModules = () => {
             },
             getFooterComponent: () => {
                 return loadAsyncComponent(() => import('./components/RadiologyFooter.vue'))
+            },
+            // A study attached to a recording can be shown beside it. One component, so a host can compare it.
+            getPaneComponent: () => {
+                pane ??= loadAsyncComponent(() => import('./components/RadiologyPane.vue'))
+                return pane
             },
             getViewerComponent: () => {
                 return loadAsyncComponent(() => null)

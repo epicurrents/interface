@@ -1,0 +1,144 @@
+/**
+ * The side pane beside a resource: which child it shows, in which theme, and the one radiology frame its pane and the
+ * radiology view share.
+ * @package    epicurrents/interface
+ * @copyright  2026 Sampsa Lohi
+ * @license    Apache-2.0
+ */
+import { describe, expect, it } from 'vitest'
+import { appContextClass, themeClass } from '#app/appContextClass'
+import { claimFrame, holdsFrame, releaseFrame } from '#app/modules/rad/frameClaim'
+import RadiologyPane from '#app/modules/rad/components/RadiologyPane.vue'
+import RadiologyResource, { RADIOLOGY_RETURN_MESSAGE } from '#app/modules/rad/RadiologyResource'
+import { sidePaneChild, sidePaneModalities, sidePaneTheme } from '#app/views/sidePane'
+import type { DataResource } from '@epicurrents/core/types'
+
+const child = (id: string, modality: string, state = 'ready') => ({ id, modality, state }) as unknown as DataResource
+const parentOf = (...children: DataResource[]) => ({ childResources: children })
+/** Only the radiology module provides a pane. */
+const hasPane = (modality: string) => modality === 'rad'
+
+describe('the child a side pane shows', () => {
+    it('is the first child of the modality the pane is set to', () => {
+        const parent = parentOf(child('doc', 'doc'), child('ct', 'rad'), child('mr', 'rad'))
+        expect(sidePaneChild(parent, 'rad', hasPane)?.id).toBe('ct')
+    })
+
+    it('is none while the pane is closed', () => {
+        expect(sidePaneChild(parentOf(child('ct', 'rad')), null, hasPane)).toBeNull()
+    })
+
+    it('is none for a modality whose module has no pane, though the resource has such a child', () => {
+        expect(sidePaneChild(parentOf(child('doc', 'doc')), 'doc', hasPane)).toBeNull()
+    })
+
+    it('is none for a resource without a child of the modality, or no resource', () => {
+        expect(sidePaneChild(parentOf(child('doc', 'doc')), 'rad', hasPane)).toBeNull()
+        expect(sidePaneChild(null, 'rad', hasPane)).toBeNull()
+    })
+
+    it('is never a destroyed child', () => {
+        const parent = parentOf(child('old', 'rad', 'destroyed'), child('ct', 'rad'))
+        expect(sidePaneChild(parent, 'rad', hasPane)?.id).toBe('ct')
+        expect(sidePaneChild(parentOf(child('old', 'rad', 'destroyed')), 'rad', hasPane)).toBeNull()
+    })
+})
+
+describe('the panes offered beside a resource', () => {
+    it('are the modalities of its children that have one, each once, in the order of the children', () => {
+        const parent = parentOf(child('doc', 'doc'), child('ct', 'rad'), child('mr', 'rad'))
+        expect(sidePaneModalities(parent, hasPane)).toEqual(['rad'])
+        expect(sidePaneModalities(parent, () => true)).toEqual(['doc', 'rad'])
+    })
+
+    it('leave out destroyed children, and are none without a resource', () => {
+        expect(sidePaneModalities(parentOf(child('old', 'rad', 'destroyed')), hasPane)).toEqual([])
+        expect(sidePaneModalities(undefined, hasPane)).toEqual([])
+    })
+})
+
+describe('the theme of a side pane', () => {
+    it('is that of the view its resource opens in by default', () => {
+        expect(sidePaneTheme(undefined, 'dark', 'light')).toBe('dark')
+        expect(sidePaneTheme('own', 'dark', 'light')).toBe('dark')
+    })
+
+    it('follows the view it is in when the module asks for it', () => {
+        expect(sidePaneTheme('view', 'dark', 'light')).toBe('light')
+        expect(sidePaneTheme('view', 'light', 'dark')).toBe('dark')
+    })
+
+    it('is the view theme when the view its resource opens in is not known', () => {
+        expect(sidePaneTheme('own', null, 'light')).toBe('light')
+    })
+
+    it('is given by the classes the application root uses for a theme', () => {
+        expect(themeClass('dark')).toEqual(['epicv-dark-theme', 'wa-dark'])
+        expect(appContextClass({ defaultTheme: 'light', theme: 'dark' })).toEqual(['epicv-app', ...themeClass('dark')])
+    })
+})
+
+describe('the radiology frame', () => {
+    it('is held by the host that claimed it last, and by no other', () => {
+        claimFrame('view')
+        claimFrame('pane')
+        expect(holdsFrame('pane')).toBe(true)
+        expect(holdsFrame('view')).toBe(false)
+    })
+
+    it('is released by its holder only', () => {
+        claimFrame('pane')
+        releaseFrame('view')
+        expect(holdsFrame('pane')).toBe(true)
+        releaseFrame('pane')
+        expect(holdsFrame('pane')).toBe(false)
+        expect(holdsFrame('view')).toBe(false)
+    })
+})
+
+describe('the radiology pane', () => {
+    type Methods = Record<string, (...args: unknown[]) => unknown>
+    const options = RadiologyPane as unknown as { methods: Methods }
+    const url = `${window.location.origin}/viewer/a`
+
+    /** The pane over a study listed under a recording, recording what it dispatches. */
+    const pane = () => {
+        const study = new RadiologyResource('US', url)
+        const recording = { childResources: [study], id: 'EEG 1', modality: 'eeg' } as unknown as DataResource
+        const dispatched = [] as [string, unknown][]
+        const vm = {
+            $store: {
+                dispatch: (type: string, payload: unknown) => {
+                    dispatched.push([type, payload])
+                },
+                state: { APP: { activeDataset: { resources: [{ resource: recording }] } } },
+            },
+            resource: study,
+            viewerUrl: url,
+        } as Record<string, unknown>
+        for (const [name, method] of Object.entries(options.methods)) {
+            vm[name] = method.bind(vm)
+        }
+        return { dispatched, recording, study, vm: vm as typeof vm & Record<string, (...args: unknown[]) => void> }
+    }
+
+    it('closes when its page asks to go back from the page origin', () => {
+        const { dispatched, vm } = pane()
+        vm.handleMessage({ data: { type: RADIOLOGY_RETURN_MESSAGE }, origin: window.location.origin })
+        expect(dispatched).toEqual([['set-side-pane', null]])
+    })
+
+    it('ignores any other message, and a request from another origin', () => {
+        const { dispatched, vm } = pane()
+        vm.handleMessage({ data: { type: 'other' }, origin: window.location.origin })
+        vm.handleMessage({ data: null, origin: window.location.origin })
+        vm.handleMessage({ data: { type: RADIOLOGY_RETURN_MESSAGE }, origin: 'https://elsewhere.example' })
+        expect(dispatched).toEqual([])
+    })
+
+    it('opens its study in the radiology view as the child of its recording', () => {
+        const { dispatched, recording, study, vm } = pane()
+        vm.openInView()
+        expect(dispatched).toEqual([['set-active-child-resource', { child: study, parent: recording }]])
+    })
+})

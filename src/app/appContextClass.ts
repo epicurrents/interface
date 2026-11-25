@@ -14,6 +14,14 @@ import type { ApplicationView } from '#types/config'
  * @param view - The active view.
  */
 export function appContextClass (view: Pick<ApplicationView, 'defaultTheme' | 'theme'>): string[] {
-    const theme = view.theme || view.defaultTheme
-    return ['epicv-app', `epicv-${theme}-theme`, `wa-${theme}`]
+    return ['epicv-app', ...themeClass(view.theme || view.defaultTheme)]
+}
+
+/**
+ * The classes that give an element and its descendants a theme: the viewer theme and the Web Awesome theme. Inside
+ * the application root they override the root's theme for that subtree.
+ * @param theme - The theme.
+ */
+export function themeClass (theme: 'dark' | 'light'): string[] {
+    return [`epicv-${theme}-theme`, `wa-${theme}`]
 }

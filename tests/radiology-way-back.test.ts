@@ -9,6 +9,8 @@
 import { describe, expect, it } from 'vitest'
 import type { DataResource } from '@epicurrents/core/types'
 import RadiologyFooter from '#app/modules/rad/components/RadiologyFooter.vue'
+import RadiologyFrame from '#app/modules/rad/components/RadiologyFrame.vue'
+import { claimFrame, holdsFrame } from '#app/modules/rad/frameClaim'
 import RadiologyResource, { RADIOLOGY_RETURN_MESSAGE } from '#app/modules/rad/RadiologyResource'
 import {
     activeStudy,
@@ -200,28 +202,45 @@ describe('the radiology view', () => {
         const vm = {
             $options: { name: 'RadiologyInterface' },
             $store: { state },
-            attempt: 0,
-            failed: false,
-            loading: false,
+            ID: 'RadiologyInterface-test',
             study: null as RadiologyResource | null,
             studyId: '',
             viewerTitle: '',
             viewerUrl: '',
         } as Record<string, unknown>
+        // The computed the methods read, over whichever state the test has put in place.
+        Object.defineProperty(vm, 'viewName', {
+            get: () => (vm.$store as { state: { APP: { view?: { name: string } } } }).state.APP.view?.name ?? '',
+        })
         for (const [name, method] of Object.entries(options.methods)) {
             vm[name] = method.bind(vm)
         }
-        return vm as typeof vm & { $store: { state: unknown }, checkActiveResource: () => void }
+        return vm as typeof vm & { $store: { state: unknown }, ID: string, checkActiveResource: () => void }
     }
 
-    it('frames the resolved address of the active study and shows it loading', () => {
+    it('frames the resolved address of the active study, holding the frame while it is shown', () => {
         const shown = study('/viewer/a?x=1')
         const vm = view(stateOf([shown], [shown]))
         vm.checkActiveResource()
         expect(vm.viewerUrl).toBe(`${window.location.origin}/viewer/a?x=1`)
         expect(vm.viewerTitle).toBe('US')
         expect(vm.study).toBe(shown)
-        expect(vm.loading).toBe(true)
+        expect(holdsFrame(vm.ID)).toBe(true)
+    })
+
+    it('leaves the frame to a side pane while it is hidden, and takes it back when it is shown', () => {
+        const shown = study()
+        const recording = member('EEG 1', [shown])
+        const vm = view(stateOf([recording], [recording], 'biosignal'))
+        claimFrame('RadiologyPane-test')
+        vm.$store.state = stateOf([recording], [shown], 'biosignal')
+        vm.checkActiveResource()
+        expect(vm.study).toBe(shown)
+        expect(holdsFrame('RadiologyPane-test')).toBe(true)
+        vm.$store.state = stateOf([recording], [shown])
+        vm.checkActiveResource()
+        expect(holdsFrame(vm.ID)).toBe(true)
+        expect(holdsFrame('RadiologyPane-test')).toBe(false)
     })
 
     it('keeps the frame while its study is closed and the dataset still holds it', () => {
@@ -245,7 +264,7 @@ describe('the radiology view', () => {
         expect(vm.viewerUrl).toBe('')
         expect(vm.viewerTitle).toBe('')
         expect(vm.study).toBeNull()
-        expect(vm.loading).toBe(false)
+        expect(holdsFrame(vm.ID)).toBe(false)
     })
 
     it('drops the frame when its study is removed from the dataset', () => {
@@ -256,21 +275,6 @@ describe('the radiology view', () => {
         vm.checkActiveResource()
         expect(vm.viewerUrl).toBe('')
         expect(vm.study).toBeNull()
-    })
-
-    it('gives another study a frame of its own, and the same study none', () => {
-        const first = study('/viewer/a')
-        const second = study('/viewer/a')
-        const vm = view(stateOf([first, second], [first]))
-        vm.checkActiveResource()
-        vm.loading = false
-        vm.checkActiveResource()
-        expect(vm.loading).toBe(false)
-        vm.$store.state = stateOf([first, second], [second])
-        vm.checkActiveResource()
-        // The same address under another study is still another frame.
-        expect(vm.studyId).toBe(second.id)
-        expect(vm.loading).toBe(true)
     })
 
     it('takes the name of the study before deciding whether the frame changes', () => {
@@ -290,15 +294,68 @@ describe('the radiology view', () => {
         expect(vm.viewerUrl).toBe('')
         expect(vm.study).toBeNull()
     })
+})
 
-    it('reports a page that loaded blank or unreadable, and frames it anew on a retry', () => {
-        const shown = study()
-        const vm = view(stateOf([shown], [shown])) as ReturnType<typeof view> & {
+describe('the radiology frame', () => {
+    type Options = {
+        computed: Record<string, () => unknown>
+        methods: Record<string, (...args: unknown[]) => unknown>
+        watch: Record<string, () => void>
+    }
+    const options = RadiologyFrame as unknown as Options
+
+    /** The frame's state, computed values and methods over the props given. */
+    const frame = (props: { studyId: string, viewerUrl: string }) => {
+        const vm = {
+            ...props,
+            attempt: 0,
+            failed: false,
+            frame: undefined as unknown,
+            loading: !!props.viewerUrl,
+        } as Record<string, unknown>
+        for (const [name, getter] of Object.entries(options.computed)) {
+            Object.defineProperty(vm, name, { get: getter.bind(vm) })
+        }
+        for (const [name, method] of Object.entries(options.methods)) {
+            vm[name] = method.bind(vm)
+        }
+        vm.pageChanged = options.watch.pageKey.bind(vm)
+        return vm as typeof vm & {
+            frameKey: string
             frameLoaded: (event: unknown) => void
+            pageChanged: () => void
             retry: () => void
         }
-        vm.checkActiveResource()
-        const loaded = { contentWindow: { location: { href: `${window.location.origin}/viewer/a` } } }
+    }
+    const url = `${window.location.origin}/viewer/a`
+
+    it('gives another study a frame of its own though the address is the same, and a retry one too', () => {
+        const vm = frame({ studyId: 'a', viewerUrl: url })
+        const first = vm.frameKey
+        expect(vm.frameKey).toBe(first)
+        vm.studyId = 'b'
+        expect(vm.frameKey).not.toBe(first)
+        const second = vm.frameKey
+        vm.retry()
+        expect(vm.frameKey).not.toBe(second)
+    })
+
+    it('starts loading anew, with no retries counted, when it is given another page', () => {
+        const vm = frame({ studyId: 'a', viewerUrl: url })
+        vm.retry()
+        vm.failed = true
+        vm.loading = false
+        vm.studyId = 'b'
+        vm.pageChanged()
+        expect([vm.attempt, vm.failed, vm.loading]).toEqual([0, false, true])
+        vm.viewerUrl = ''
+        vm.pageChanged()
+        expect(vm.loading).toBe(false)
+    })
+
+    it('reports a page that loaded blank or unreadable, and frames it anew on a retry', () => {
+        const vm = frame({ studyId: 'a', viewerUrl: url })
+        const loaded = { contentWindow: { location: { href: url } } }
         vm.frame = loaded
         vm.frameLoaded({ target: loaded })
         expect(vm.loading).toBe(false)
@@ -323,6 +380,27 @@ describe('the radiology view', () => {
         vm.retry()
         vm.frameLoaded({ target: blank })
         expect([vm.failed, vm.loading]).toEqual([false, true])
+    })
+
+    it('passes on the messages of its own page only', () => {
+        const vm = frame({ studyId: 'a', viewerUrl: url }) as ReturnType<typeof frame> & {
+            $emit: (...args: unknown[]) => void
+            handleMessage: (event: unknown) => void
+        }
+        const emitted = [] as unknown[][]
+        vm.$emit = (...args: unknown[]) => {
+            emitted.push(args)
+        }
+        const own = {} as Window
+        vm.frame = { contentWindow: own }
+        const mine = { source: own }
+        vm.handleMessage(mine)
+        vm.handleMessage({ source: {} as Window })
+        vm.handleMessage({ source: null })
+        expect(emitted).toEqual([['message', mine]])
+        vm.frame = undefined
+        vm.handleMessage(mine)
+        expect(emitted).toHaveLength(1)
     })
 })
 

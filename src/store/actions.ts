@@ -246,6 +246,7 @@ export enum ActionTypes {
     SET_ACTIVE_RESOURCE = 'set-active-resource',
     SET_ACTIVE_MODALITY = 'set-active-modality',
     SET_SETTINGS_VALUE = 'set-settings-value',
+    SET_SIDE_PANE = 'set-side-pane',
     SET_UI_COMPONENT_VISIBLE = 'set-ui-component-visible',
     SET_VIEW = 'set-view',
     TOGGLE_DIALOG = 'toggle-dialog',
@@ -287,6 +288,7 @@ export type Actions = {
     [ActionTypes.SET_ACTIVE_RESOURCE] (payload: DataResource | null): Promise<boolean>
     [ActionTypes.SET_ACTIVE_MODALITY] (payload: string): void
     [ActionTypes.SET_SETTINGS_VALUE] (payload: { field: string, value: string | number | boolean }): void
+    [ActionTypes.SET_SIDE_PANE] (payload: string | null): void
     [ActionTypes.SET_UI_COMPONENT_VISIBLE] (payload: { component: InterfaceComponent, value: boolean }): void
     [ActionTypes.SET_VIEW] (payload: string): void
     [ActionTypes.TOGGLE_DIALOG] (payload: { name: string, value?: boolean }): void
@@ -666,6 +668,14 @@ export const actions = {
         payload: { field: string, value: string | number | boolean }
     ) {
         injectee.commit(MutationTypes.SET_SETTINGS_VALUE, payload)
+    },
+    /**
+     * Show the side pane for child resources of `payload`'s modality beside the resource they belong to, or close it
+     * with null. The pane follows the shown resource: it shows that resource's first child of the modality, and is not
+     * drawn while the resource has none, so the choice carries over to the next resource that has one.
+     */
+    [ActionTypes.SET_SIDE_PANE] (injectee: ActionContext<State, State>, payload: string | null) {
+        injectee.commit(MutationTypes.SET_SIDE_PANE, payload)
     },
     [ActionTypes.SET_UI_COMPONENT_VISIBLE] (
         injectee: ActionContext<State, State>,

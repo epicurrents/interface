@@ -113,7 +113,7 @@ describe('the next and previous controls', () => {
 
 describe('the default footer', () => {
     const options = DefaultFooter as unknown as {
-        methods: Record<'checkActiveResource' | 'deactivateChild' | 'readActiveChild', () => void>
+        methods: Record<'checkActiveResource' | 'deactivateChild' | 'readActiveChild' | 'readChildren', () => void>
     }
     const footer = () => {
         const stub = {
@@ -121,9 +121,11 @@ describe('the default footer', () => {
             ID: 'DefaultFooter-test',
             RESOURCE: null as DataResource | null,
             activeChild: null as DataResource | null,
+            children: [] as DataResource[],
             checkActiveResource: () => options.methods.checkActiveResource.call(stub),
             deactivateChild: () => options.methods.deactivateChild.call(stub),
             readActiveChild: () => options.methods.readActiveChild.call(stub),
+            readChildren: () => options.methods.readChildren.call(stub),
         }
         return stub
     }
@@ -156,6 +158,19 @@ describe('the default footer', () => {
         expect(trail.RESOURCE).toBe(second)
         first.activeChildResource = child
         expect(trail.activeChild).toBeNull()
+    })
+
+    it('follows the children set on the resource itself, which the side pane toggles offer', () => {
+        const parent = member('parent')
+        parent.isActive = true
+        const trail = footer()
+        trail.checkActiveResource()
+        expect(trail.children).toEqual([])
+        const child = new TestResource('child')
+        parent.childResources = [child]
+        expect(trail.children).toEqual([child])
+        parent.childResources = []
+        expect(trail.children).toEqual([])
     })
 
     it('closes the child through the child action', () => {

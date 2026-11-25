@@ -11,21 +11,41 @@
             v-on:toggle-navigation="$emit('toggle-navigation')"
         >
         </component>
-        <component :is="SETTINGS.isMainComponent ? 'main' : 'div'"
-            class="viewer"
-            :key="`biosignal-viewer-${$store.state.APP.activeModality}`"
-            ref="viewer"
-            :style="viewerStyles"
-        >
-            <!-- Scoped view -->
-            <template v-for="resource in visibleResources" :key="`viewer-${resource.id}`">
-                <resource-gate :resource="resource">
-                    <component :is="VIEWERS[resource.modality]"
-                        :viewerSize="singleViewerSize"
-                    />
-                </resource-gate>
-            </template>
-        </component>
+        <div class="content" :style="viewerStyles">
+            <!-- Always split, so opening the side pane does not mount the viewers anew. -->
+            <split-panel-view
+                :primaryOpen="!!paneResource"
+                :primarySizeBounds="PANE_BOUNDS"
+                primarySlot="end"
+                :primaryStartSize="paneWidth"
+                @resize="paneResized"
+            >
+                <template v-slot:start>
+                    <component :is="SETTINGS.isMainComponent ? 'main' : 'div'"
+                        class="viewer"
+                        :key="`biosignal-viewer-${$store.state.APP.activeModality}`"
+                        ref="viewer"
+                    >
+                        <!-- Scoped view -->
+                        <template v-for="resource in visibleResources" :key="`viewer-${resource.id}`">
+                            <resource-gate :resource="resource">
+                                <component :is="VIEWERS[resource.modality]"
+                                    :viewerSize="singleViewerSize"
+                                />
+                            </resource-gate>
+                        </template>
+                    </component>
+                </template>
+                <template v-slot:end>
+                    <div v-if="paneResource" :class="paneClass">
+                        <component :is="PANES[paneResource.modality]" :key="`pane-${paneResource.id}`"
+                            :resource="paneResource"
+                            :shown="isShown"
+                        />
+                    </div>
+                </template>
+            </split-panel-view>
+        </div>
         <component v-if="$store.state.APP.uiComponentVisible.footer && !$store.state.INTERFACE.app.isExpanded"
             class="footer"
             :is="FOOTERS[$store.state.APP.activeModality || 'default']"
@@ -37,7 +57,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, reactive, ref, Ref, ComponentPublicInstance } from "vue"
+import { defineComponent, reactive, ref, Ref, ComponentPublicInstance, shallowReactive, shallowRef } from "vue"
 import { T } from "#i18n"
 import type { DataResource } from "@epicurrents/core/types"
 import { useStore } from "vuex"
@@ -46,8 +66,16 @@ import { useStore } from "vuex"
 import ControlsBar from '#app/controls/ControlsBar.vue'
 import BiosignalFooter from './footers/BiosignalFooter.vue'
 import ResourceGate from '#app/views/ResourceGate.vue'
+import SplitPanelView from '#app/views/SplitPanelView.vue'
+import { themeClass } from '#app/appContextClass'
 import { shownResourceKey } from '#app/views/shownResourceKey'
-import { useContext } from "#root/src/config"
+import { sidePaneChild, sidePaneTheme } from '#app/views/sidePane'
+import { applicationViews, useContext } from "#root/src/config"
+
+/** Name of this view, as registered. */
+const VIEW_NAME = 'biosignal'
+/** Share of the view's width a side pane takes when it first opens. */
+const PANE_OPENING_SHARE = 0.4
 
 export default defineComponent({
     name: "BiosignalInterface",
@@ -55,6 +83,7 @@ export default defineComponent({
         BiosignalFooter,
         ControlsBar,
         ResourceGate,
+        SplitPanelView,
     },
     props: {
         controlsComponent: {
@@ -77,15 +106,32 @@ export default defineComponent({
     setup () {
         //const store = useStore()
         const SETTINGS = useStore().state.SETTINGS.app
-        // Expandable list of resource type viewers.
-        const CONTROLS: { [name: string]: new () => ComponentPublicInstance<unknown> } = {
+        // Expandable lists of the components by modality. Shallowly reactive, so a component added for a modality is
+        // rendered without depending on something else to redraw the template, and the components are not proxied.
+        const CONTROLS = shallowReactive<{ [name: string]: new () => ComponentPublicInstance<unknown> }>({
             default: ControlsBar,
-        }
-        const FOOTERS: { [name: string]: new () => ComponentPublicInstance<unknown> } = {
+        })
+        const FOOTERS = shallowReactive<{ [name: string]: new () => ComponentPublicInstance<unknown> }>({
             default: BiosignalFooter,
-        }
-        const VIEWERS: { [name: string]: new () => ComponentPublicInstance<unknown> } = {}
+        })
+        const VIEWERS = shallowReactive<{ [name: string]: new () => ComponentPublicInstance<unknown> }>({})
+        /**
+         * Side pane components by modality, null for a modality whose module has none. A plain cache: it is filled
+         * while the pane's resource is computed, and read only once that resource is there to redraw the template.
+         */
+        const PANES: { [name: string]: (new () => ComponentPublicInstance<unknown>) | null } = {}
+        /** Width bounds of the side pane: room for a viewer page's controls, and the view kept in sight. */
+        const PANE_BOUNDS = ['320px', '70%']
         const activeResources = reactive([] as DataResource[])
+        /**
+         * Children of the shown resource. Core replaces the list on the resource itself, past the reactive proxy, so
+         * the change is heard through the resource's property event.
+         */
+        const children = shallowRef([] as DataResource[])
+        /** Width of the side pane in pixels, kept while it is closed so it reopens as it was. */
+        const paneWidth = ref(0)
+        /** The resource whose children are listened to. */
+        const parent = null as DataResource | null
         const rso = null as ResizeObserver | null
         const viewerHeight = ref(0)
         const viewerWidth = ref(0)
@@ -98,9 +144,14 @@ export default defineComponent({
         return {
             CONTROLS,
             FOOTERS,
+            PANES,
+            PANE_BOUNDS,
             SETTINGS,
             VIEWERS,
             activeResources,
+            children,
+            paneWidth,
+            parent,
             rso,
             viewerHeight,
             viewerWidth,
@@ -111,6 +162,38 @@ export default defineComponent({
         }
     },
     computed: {
+        /** Whether this view is the one shown, so its side pane may hold what only one view at a time can. */
+        isShown (): boolean {
+            return this.$store.state.APP.view?.name === VIEW_NAME
+        },
+        /** Classes of the side pane: the theme it is shown in. */
+        paneClass (): string[] {
+            const child = this.paneResource
+            const parent = this.shownResource
+            if (!child || !parent) {
+                return ['pane']
+            }
+            const view = this.$store.state.APP.view
+            const childView = this.$store.state.INTERFACE.modules.get(child.modality)?.settings?.compatibleView
+            const ownView = typeof childView === 'string' ? applicationViews.get(childView) : undefined
+            const theme = sidePaneTheme(
+                this.$store.state.INTERFACE.modules.get(parent.modality)?.settings?.sidePaneTheme as
+                    'own' | 'view' | undefined,
+                ownView ? (ownView.theme || ownView.defaultTheme) : null,
+                view.theme || view.defaultTheme,
+            )
+            return ['pane', ...themeClass(theme)]
+        },
+        /**
+         * The child of the shown resource the side pane shows, or null when it shows none. None while another view is
+         * shown, so a hidden pane holds no viewer page.
+         */
+        paneResource (): DataResource | null {
+            if (!this.isShown) {
+                return null
+            }
+            return sidePaneChild({ childResources: this.children }, this.$store.state.APP.sidePane, this.hasPane)
+        },
         /** Key of the controls and the footer, which are mounted again when the shown child resource changes. */
         shownResourceKey (): string {
             return shownResourceKey(
@@ -145,6 +228,10 @@ export default defineComponent({
             const modality = this.$store.state.APP.activeModality
             return this.activeResources.filter(r => r.modality === modality)
         },
+        /** The resource whose children the side pane shows: the first of the shown ones. */
+        shownResource (): DataResource | null {
+            return this.visibleResources[0] ?? null
+        },
         viewerStyles (): string {
             let styles = ''
             if (!this.$store.state.APP.uiComponentVisible.controls) {
@@ -154,6 +241,19 @@ export default defineComponent({
                 styles += 'grid-row-end: bottom-edge;'
             }
             return styles
+        },
+    },
+    watch: {
+        paneResource (value: DataResource | null, previous: DataResource | null) {
+            if (value && !previous && !this.paneWidth) {
+                this.paneWidth = Math.round((this.$el as HTMLElement).offsetWidth*PANE_OPENING_SHARE)
+            }
+        },
+        shownResource: {
+            handler (value: DataResource | null) {
+                this.listenToChildren(value)
+            },
+            immediate: true,
         },
     },
     methods: {
@@ -175,17 +275,14 @@ export default defineComponent({
             if (!activeRes || !modality) {
                 return
             }
-            // Update active resources and confirm that this is the right interface for the modality.
-            const activeResources = [] as DataResource[]
-            // There can be multiple resource windows open at the same time.
-            for (const res of activeRes.filter(r => r.modality === this.$store.state.APP.activeModality)) {
-                activeResources.push(res)
-                const viewType = useContext(this.$store, res.modality).SETTINGS.compatibleView
-                if (viewType !== 'biosignal') {
-                    // This interface is not suitable for this modality.
-                    return
-                }
+            // Confirm that this is the right interface for the modality before taking any of its components: the active
+            // modality can name one shown in another view with none of its resources among the active ones, as when a
+            // child resource is closed, and that module's components are not this view's to render.
+            if (useContext(this.$store, modality).SETTINGS.compatibleView !== VIEW_NAME) {
+                return
             }
+            // There can be multiple resource windows open at the same time.
+            const activeResources = activeRes.filter(r => r.modality === modality)
             // Select the appropriate control, footer and viewer components.
             if (!Object.hasOwn(this.CONTROLS, modality)) {
                 this.CONTROLS[modality] = this.$store.getters.getResourceControls(modality)
@@ -197,6 +294,39 @@ export default defineComponent({
                 this.VIEWERS[modality] = this.$store.getters.getResourceViewer(modality)
             }
             this.activeResources.push(...activeResources)
+        },
+        /**
+         * Whether the module of `modality` shows its resources in a side pane.
+         * @param modality - The modality.
+         */
+        hasPane (modality: string) {
+            if (!Object.hasOwn(this.PANES, modality)) {
+                this.PANES[modality] = this.$store.getters.getResourcePane(modality)
+            }
+            return this.PANES[modality] !== null
+        },
+        /**
+         * Follow the children of `resource`, the shown resource, in place of those of the one shown before.
+         * @param resource - The shown resource, or null when none is.
+         */
+        listenToChildren (resource: DataResource | null) {
+            if (this.parent !== resource) {
+                this.parent?.removeAllEventListeners(this.$options.name!)
+                this.parent = resource
+                resource?.onPropertyChange('childResources', () => {
+                    this.children = [...(resource.childResources ?? [])]
+                }, this.$options.name!)
+            }
+            this.children = [...(resource?.childResources ?? [])]
+        },
+        /**
+         * Keep the side pane's width as the user leaves it.
+         * @param dimensions - Sizes of the two slots, the pane in `end`.
+         */
+        paneResized (dimensions: { start: number, end: number }) {
+            if (this.paneResource && dimensions.end > 0) {
+                this.paneWidth = dimensions.end
+            }
         },
         //footerUpdate (update: [any, any]) {
             //this.footer?.update(update)
@@ -251,6 +381,7 @@ export default defineComponent({
             this.unsubscribe()
         }
         this.rso?.disconnect()
+        this.parent?.removeAllEventListeners(this.$options.name!)
     },
 })
 </script>
@@ -269,10 +400,21 @@ export default defineComponent({
     flex-basis: calc(2.25rem + 1px);
     max-height: calc(2.25rem + 1px);
 }
-.viewer {
+.content {
     position: relative;
     flex: 1;
+    min-height: 0;
+}
+.viewer {
+    position: relative;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
+}
+.pane {
+    width: 100%;
+    height: 100%;
+    border-left: 1px solid var(--epicv-border);
 }
 .footer {
     position: relative;

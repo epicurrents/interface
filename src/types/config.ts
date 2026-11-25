@@ -36,6 +36,8 @@ export type ApplicationView = {
     label: string
     /** Identifying name of the view. */
     name: SupportedView
+    /** Whether this view shows a child resource in a side pane beside the resource it belongs to (`set-side-pane`). */
+    sidePane?: boolean
     /** Currently active theme in this view (null for the default theme). */
     theme: 'dark' | 'light' | null
 }
@@ -63,6 +65,8 @@ export type AugmentedRuntimeAppModule = Modify<RuntimeAppModule, {
     shadowRoot: ShadowRoot | null
     /** Should the overlay (for capturing pointer interactions) be shown over the application. */
     showOverlay: boolean
+    /** Modality of the child resources shown in the side pane, or null when the pane is closed; see `set-side-pane`. */
+    sidePane: string | null
     /** Are the listen UI component visible or not. */
     uiComponentVisible: Record<InterfaceComponent, boolean>
     /** Main application view. */
@@ -357,6 +361,12 @@ export type CommonInterfaceSettings = SafeObject & {
      * The view compatible with this module.
      */
     compatibleView: string
+    /**
+     * The theme of a side pane shown beside this module's resources: `own` for the theme of the view the pane's
+     * resource opens in, `view` for the theme of the view the pane is in, so the two halves change together. `own` when
+     * not set.
+     */
+    sidePaneTheme?: 'own' | 'view'
 }
 /** Properties for hotkey actions. */
 export type HotkeyProperties = {

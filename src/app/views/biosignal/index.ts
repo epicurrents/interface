@@ -14,6 +14,8 @@ const config: ApplicationView = {
     icon: 'pulse',
     label: 'Biosignal',
     name: 'biosignal',
+    // A child resource, such as the imaging attached to a recording, can be shown beside the recording.
+    sidePane: true,
     components: {
         controls: {
             visible: null,

@@ -52,6 +52,11 @@ export type Getters = AppGetters & {
     getResourceControls: () => (modality?: string) => (new () => ComponentPublicInstance<unknown>)
     /** Get the footer component for the given modality (defaults to the active resource's). */
     getResourceFooter: () => (modality?: string) => (new () => ComponentPublicInstance<unknown>)
+    /**
+     * Get the side pane component for resources of the given modality, or null if the modality's module shows its
+     * resources in no side pane.
+     */
+    getResourcePane: () => (modality: string) => (new () => ComponentPublicInstance<unknown>) | null
     /** Get the viewer component for the given modality (defaults to the active resource's). */
     getResourceViewer: () => (modality?: string) => (new () => ComponentPublicInstance<unknown>)
     /**
@@ -88,6 +93,11 @@ export type InterfaceResourceModule = RuntimeResourceModule & {
     applyConfiguration: (config: ModuleConfiguration) => Promise<void>
     getControlsComponent: () => new () => ComponentPublicInstance<unknown>
     getFooterComponent: () => new () => ComponentPublicInstance<unknown>
+    /**
+     * The component that shows a resource of this module in a side pane, beside the resource it is a child of, in a
+     * view that hosts one. A module without it is never shown in a side pane.
+     */
+    getPaneComponent?: () => new () => ComponentPublicInstance<unknown>
     getViewerComponent: () => new () => ComponentPublicInstance<unknown>
     resourceLifecycleHooks: {
         beforeDestroy: (resource: unknown) => void
@@ -221,6 +231,7 @@ export default class AppStore implements InterfaceStoreManager {
                 settingsOpen: false,
                 shadowRoot: null,
                 showOverlay: false,
+                sidePane: null,
                 uiComponentVisible: {
                     controls: true,
                     footer: true,
@@ -257,6 +268,9 @@ export default class AppStore implements InterfaceStoreManager {
                     return loadAsyncComponent(() => nullPromise)
                 }
                 return resourceMod.getFooterComponent()
+            },
+            getResourcePane: () => (modality: string) => {
+                return this.modules.get(modality)?.getPaneComponent?.() ?? null
             },
             getResourceViewer: () => (modality?: string) => {
                 const resModality = modality || appGetters.getActiveResource(this.store.state)()?.modality

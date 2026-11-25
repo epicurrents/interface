@@ -997,7 +997,13 @@ General styles
 .epicv-dialog wa-scroller[orientation="vertical"]::part(content) {
     padding-right: 0.5rem;
 }
-.epicv-dark-theme, .epicv-dark-theme * {
+/*
+ * The theme tokens are set on the element carrying the theme class and reach its descendants by inheritance, so a
+ * subtree carrying the other theme's class, such as a dark side pane in a light view, takes that theme throughout.
+ * Setting them on every descendant as well would let the outer theme's rule win inside the subtree whenever it comes
+ * later in this sheet.
+ */
+.epicv-dark-theme {
     --epicv-background: #080808;
     --epicv-background-active: #001828;
     --epicv-background-focus: #002436;
@@ -1021,7 +1027,7 @@ General styles
     --epicv-text-faint: #808080;
     --epicv-warning: #bb6020;
 }
-.epicv-light-theme, .epicv-light-theme * {
+.epicv-light-theme {
     --epicv-background: #FFFFFF;
     --epicv-background-active: var(--wa-color-neutral-fill-quiet);
     --epicv-background-disabled: #e0e0e0;
