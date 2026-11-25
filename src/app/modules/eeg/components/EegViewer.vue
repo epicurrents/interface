@@ -304,7 +304,7 @@
 import { computed, defineComponent, PropType, reactive, Ref, ref, toRef } from 'vue'
 import { T } from '#i18n'
 import { settingsColorToRgba } from '@epicurrents/core/util'
-import { setupPresentation, useEegContext } from '../'
+import { presentedMontage, presentedSensitivity, setupPresentation, useEegContext } from '../'
 import { useStore } from 'vuex'
 import { NUMERIC_ERROR_VALUE } from '@epicurrents/core/util'
 import { NO_POINTER_BUTTON_DOWN } from '#util'
@@ -1027,7 +1027,8 @@ export default defineComponent({
             ) {
                 return
             }
-            const defRgx = new RegExp(`:${this.SETTINGS.defaultMontage}$`)
+            // A recording whose setup has a presentation of its own may open on another montage than the setting's.
+            const defRgx = new RegExp(`:${presentedMontage(this.SETTINGS, this.RESOURCE.setup?.name)}$`)
             const userDefault = this.RESOURCE.montages.find(m => m.name.match(defRgx))
             this.RESOURCE.setActiveMontage(userDefault ? userDefault.name : 0)
         },
@@ -2262,7 +2263,7 @@ export default defineComponent({
         )
         // Set default display properties.
         if (!this.RESOURCE.sensitivity) {
-            const sensitivity =  this.SETTINGS.sensitivity[this.SETTINGS.sensitivityUnit]
+            const sensitivity = presentedSensitivity(this.SETTINGS, this.RESOURCE.setup?.name)
             this.RESOURCE.sensitivity = sensitivity.default*(sensitivity.scale || 1)
         }
         if (!this.RESOURCE.timebase) {

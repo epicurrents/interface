@@ -39,3 +39,47 @@ export const setupPresentation = (
     }
     return eegSettings.setupPresentations[setup] ?? null
 }
+
+/**
+ * The filter values offered for `filter` to a recording of `setup`: its presentation's, or the settings' when the
+ * presentation names none.
+ * @param eegSettings - The EEG settings to read the values and presentations from.
+ * @param setup - Name of the recording's setup.
+ * @param filter - Which filter.
+ */
+export const presentedFilterValues = (
+    eegSettings: Pick<EegInterfaceSettings, 'filters' | 'setupPresentations'>,
+    setup: string | null | undefined,
+    filter: 'highpass' | 'lowpass' | 'notch',
+) => {
+    return setupPresentation(eegSettings, setup)?.filters?.[filter] ?? eegSettings.filters[filter].availableValues
+}
+
+/**
+ * Name of the montage a recording of `setup` opens on: its presentation's, or the `defaultMontage` setting.
+ * @param eegSettings - The EEG settings to read the setting and presentations from.
+ * @param setup - Name of the recording's setup.
+ */
+export const presentedMontage = (
+    eegSettings: Pick<EegInterfaceSettings, 'defaultMontage' | 'setupPresentations'>,
+    setup: string | null | undefined,
+) => {
+    return setupPresentation(eegSettings, setup)?.montage ?? eegSettings.defaultMontage
+}
+
+/**
+ * The sensitivity settings of the unit in use for a recording of `setup`: the settings', with the presentation's
+ * default and offered values over them where it gives the unit. The scale is always the settings'.
+ * @param eegSettings - The EEG settings to read the sensitivity and presentations from.
+ * @param setup - Name of the recording's setup.
+ */
+export const presentedSensitivity = (
+    eegSettings: Pick<EegInterfaceSettings, 'sensitivity' | 'sensitivityUnit' | 'setupPresentations'>,
+    setup: string | null | undefined,
+) => {
+    const configured = eegSettings.sensitivity[eegSettings.sensitivityUnit]
+    const own = setupPresentation(eegSettings, setup)?.sensitivity?.[eegSettings.sensitivityUnit]
+    return own
+           ? { availableValues: own.availableValues, default: own.default, scale: configured.scale }
+           : configured
+}

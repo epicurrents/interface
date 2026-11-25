@@ -20,7 +20,12 @@ import { T } from "#i18n"
 import { BiosignalMontage } from "@epicurrents/core/types"
 import { DropdownGroup, DropdownItem, ControlElement } from "#types/interface"
 import ControlsBar from "#app/controls/ControlsBar.vue"
-import { setupPresentation, useEegContext } from ".."
+import {
+    presentedFilterValues,
+    presentedSensitivity,
+    setupPresentation,
+    useEegContext,
+} from ".."
 import { useStore } from "vuex"
 
 // Child components
@@ -310,7 +315,7 @@ export default defineComponent({
             if (wants('sensitivity')) {
                 const c = control('sensitivity')
                 // Construct sensitivity dropdown.
-                const sensitivity = this.SETTINGS.sensitivity[this.SETTINGS.sensitivityUnit]
+                const sensitivity = presentedSensitivity(this.SETTINGS, this.RESOURCE.setup?.name)
                 const scale = sensitivity.scale || 1
                 const availableSensitivities = sensitivity.availableValues
                 c.options = []
@@ -384,7 +389,8 @@ export default defineComponent({
             if (wants('lowpass-filter')) {
                 const c = control('lowpass-filter')
                 const filters = this.SETTINGS.filters.highpass
-                const options = filterOptions('low-filter', 'eeg.set-highpass-filter', filters.availableValues,
+                const available = presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'highpass')
+                const options = filterOptions('low-filter', 'eeg.set-highpass-filter', available,
                                               this.RESOURCE.filters.highpass, filters.default)
                 c.options = options.items
                 c.value = options.value
@@ -393,7 +399,8 @@ export default defineComponent({
             if (wants('highpass-filter')) {
                 const c = control('highpass-filter')
                 const filters = this.SETTINGS.filters.lowpass
-                const options = filterOptions('high-filter', 'eeg.set-lowpass-filter', filters.availableValues,
+                const available = presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'lowpass')
+                const options = filterOptions('high-filter', 'eeg.set-lowpass-filter', available,
                                               this.RESOURCE.filters.lowpass, filters.default)
                 c.options = options.items
                 c.value = options.value
@@ -404,7 +411,8 @@ export default defineComponent({
                 c.options = []
                 if (c.type === 'dropdown') {
                     const filters = this.SETTINGS.filters.notch
-                    const options = filterOptions('notch-filter', 'eeg.set-notch-filter', filters.availableValues,
+                    const available = presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'notch')
+                    const options = filterOptions('notch-filter', 'eeg.set-notch-filter', available,
                                                   this.RESOURCE.filters.notch, filters.default)
                     c.options = options.items
                     c.value = options.value

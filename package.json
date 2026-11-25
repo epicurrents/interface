@@ -64,6 +64,11 @@
       "import": "./dist/modules/psg.js",
       "default": "./dist/modules/psg.js"
     },
+    "./modules/seeg": {
+      "types": "./dist/app/modules/seeg/index.d.ts",
+      "import": "./dist/modules/seeg.js",
+      "default": "./dist/modules/seeg.js"
+    },
     "./window": {
       "types": "./dist/app/windows/index.d.ts",
       "import": "./dist/window.js",

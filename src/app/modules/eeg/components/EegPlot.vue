@@ -36,7 +36,7 @@ import { useStore } from "vuex"
 import { settingsColorToRgba, shouldDisplayChannel } from "@epicurrents/core/util"
 import { NUMERIC_ERROR_VALUE } from "@epicurrents/core/util"
 import { PointerInteraction } from "#types/interface"
-import { useEegContext } from "#app/modules/eeg"
+import { presentedSensitivity, useEegContext } from "#app/modules/eeg"
 import { EegNavigationKey } from "../types"
 import { NO_POINTER_BUTTON_DOWN, resolveDisplayPolarity, steppedSensitivity, traceRange } from "#util"
 import type {
@@ -555,7 +555,7 @@ export default defineComponent({
                     event.preventDefault()
                     // Up draws the signal larger, which is the next smaller value per unit of height.
                     const sensitivity = steppedSensitivity(
-                        this.SETTINGS.sensitivity[this.SETTINGS.sensitivityUnit],
+                        presentedSensitivity(this.SETTINGS, this.RESOURCE.setup?.name),
                         this.RESOURCE.sensitivity,
                         key === 'ArrowUp' ? -1 : 1
                     )

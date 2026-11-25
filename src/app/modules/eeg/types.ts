@@ -464,6 +464,15 @@ export type EegToolProperties = {
  */
 export type SetupPresentation = {
     /**
+     * The filter values offered, in Hz, in place of the settings'. A filter left out is offered the settings' values.
+     * The filters a recording opens with are the recording's own, not the presentation's.
+     */
+    filters?: {
+        highpass?: number[]
+        lowpass?: number[]
+        notch?: number[]
+    }
+    /**
      * The time grid as `[page length, step]` pairs in seconds in ascending order of page length: from that page length
      * up, a major grid line falls every `step` seconds instead of every second, with minor lines at a fifth of the step
      * as always. A page shorter than the first pair keeps the one-second grid. The page length is the one in view, so
@@ -473,6 +482,23 @@ export type SetupPresentation = {
      * gridSteps = [[30, 5], [90, 10]]
      */
     gridSteps?: [number, number][]
+    /**
+     * Name of the montage a recording opens on, in place of the `defaultMontage` setting, matched as that setting is
+     * against the end of a montage's name. A recording without a montage of that name opens on its first.
+     */
+    montage?: string
+    /**
+     * The sensitivity a recording opens at and the values offered, by sensitivity unit, in place of the settings'. A
+     * unit left out is presented by the settings; the scale into the base unit is always the settings'.
+     * @example
+     * sensitivity = { uVperCm: { availableValues: [100, 200, 500], default: 200 } }
+     */
+    sensitivity?: {
+        [unit: string]: {
+            availableValues: number[]
+            default: number
+        }
+    }
     /** The timebase a recording opens on, when it has none of its own. */
     timebase?: { unit: string, value: number }
     /**

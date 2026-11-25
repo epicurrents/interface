@@ -431,7 +431,13 @@ export const useEegContext = (store: EpiCStore, component?: string) => {
     }
 }
 
-export { registerSetupPresentation, setupPresentation } from './presentations'
+export {
+    presentedFilterValues,
+    presentedMontage,
+    presentedSensitivity,
+    registerSetupPresentation,
+    setupPresentation,
+} from './presentations'
 export { schemas, settings }
 export type {
     EegModuleConfiguration,

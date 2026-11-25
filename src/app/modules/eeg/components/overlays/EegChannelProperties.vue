@@ -10,7 +10,7 @@
             <div class="value">
                 <wa-select :value="`sensitivity:${sensitivity}`" @change="setSensitivity($event.target.value)">
                     <wa-option value="sensitivity:0">{{ $t('Default') }}</wa-option>
-                    <wa-option v-for="(sens, idx) in SETTINGS.sensitivity.uVperCm.availableValues"
+                    <wa-option v-for="(sens, idx) in offeredSensitivities"
                         :key="`ecp-sensitivity-${idx}`"
                         :value="`sensitivity:${sens}`"
                     >
@@ -57,7 +57,7 @@
             <div class="value">
                 <wa-select :value="`highpass:${highpass}`" @change="setHighpassFilter($event.target.value)">
                     <wa-option value="highpass:null">{{ $t('Default') }}</wa-option>
-                    <wa-option v-for="(hf, idx) in SETTINGS.filters.highpass.availableValues"
+                    <wa-option v-for="(hf, idx) in offeredHighpass"
                         :key="`ecp-highpass-${idx}`"
                         :value="`highpass:${hf}`"
                     >
@@ -72,7 +72,7 @@
             <div class="value">
                 <wa-select :value="`lowpass:${lowpass}`" @change="setLowpassFilter($event.target.value)">
                     <wa-option value="lowpass:null">{{ $t('Default') }}</wa-option>
-                    <wa-option v-for="(lf, idx) in SETTINGS.filters.lowpass.availableValues"
+                    <wa-option v-for="(lf, idx) in offeredLowpass"
                         :key="`ecp-lowpass-${idx}`"
                         :value="`lowpass:${lf}`"
                     >
@@ -87,7 +87,7 @@
             <div class="value">
                 <wa-select :value="`notch:${notch}`" @change="setNotchFilter($event.target.value)">
                     <wa-option value="notch:null">{{ $t('Default') }}</wa-option>
-                    <wa-option v-for="(nf, idx) in SETTINGS.filters.notch.availableValues"
+                    <wa-option v-for="(nf, idx) in offeredNotch"
                         :key="`ecp-notch-${idx}`"
                         :value="`notch:${nf}`"
                     >
@@ -114,7 +114,7 @@ import type {
 } from "@epicurrents/core/types"
 import { settingsColorToRgba } from "@epicurrents/core/util"
 import { useStore } from "vuex"
-import { useEegContext } from "../../"
+import { presentedFilterValues, presentedSensitivity, useEegContext } from "../../"
 import type { PointerEventOverlay } from "#root/src/app/overlays/PointerEventOverlay.vue"
 
 export default defineComponent({
@@ -186,6 +186,22 @@ export default defineComponent({
         },
     },
     computed: {
+        /** The high-pass values offered for the recording's setup. */
+        offeredHighpass (): number[] {
+            return presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'highpass')
+        },
+        /** The low-pass values offered for the recording's setup. */
+        offeredLowpass (): number[] {
+            return presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'lowpass')
+        },
+        /** The notch values offered for the recording's setup. */
+        offeredNotch (): number[] {
+            return presentedFilterValues(this.SETTINGS, this.RESOURCE.setup?.name, 'notch')
+        },
+        /** The sensitivities offered for the recording's setup, in the sensitivity unit. */
+        offeredSensitivities (): number[] {
+            return presentedSensitivity(this.SETTINGS, this.RESOURCE.setup?.name).availableValues
+        },
     },
     methods: {
         /**

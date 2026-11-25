@@ -61,6 +61,7 @@ export default defineConfig({
                 'modules/pdf': fileURLToPath(new URL('./src/app/modules/pdf/index.ts', import.meta.url)),
                 'modules/psg': fileURLToPath(new URL('./src/app/modules/psg/index.ts', import.meta.url)),
                 'modules/rad': fileURLToPath(new URL('./src/app/modules/rad/index.ts', import.meta.url)),
+                'modules/seeg': fileURLToPath(new URL('./src/app/modules/seeg/index.ts', import.meta.url)),
                 // The detachable window — './window'.
                 'window': fileURLToPath(new URL('./src/app/windows/index.ts', import.meta.url)),
             },
