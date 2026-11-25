@@ -14,6 +14,14 @@ export const RADIOLOGY_MODALITY = 'rad'
  * The radiology view honours it from its own frame and its own origin only.
  */
 export const RADIOLOGY_RETURN_MESSAGE = 'epicurrents:radiology:return'
+/**
+ * Type of the message posted into a framed viewer page to mark the contacts an event of the recording beside it
+ * involves: `{ type: <this>, contacts: string[] }`, the electrode names of the event. The page matches them to the
+ * segment labels of its segmentations.
+ */
+export const RADIOLOGY_HIGHLIGHT_MESSAGE = 'epicurrents:radiology:highlight'
+/** Type of the message posted into a framed viewer page to take back the last highlight: `{ type: <this> }`. */
+export const RADIOLOGY_CLEAR_MESSAGE = 'epicurrents:radiology:clear'
 
 /**
  * A study the application does not read itself: it holds the address of a page that renders the study, which the

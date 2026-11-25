@@ -9,7 +9,11 @@ import { describe, expect, it } from 'vitest'
 import { appContextClass, themeClass } from '#app/appContextClass'
 import { claimFrame, holdsFrame, releaseFrame } from '#app/modules/rad/frameClaim'
 import RadiologyPane from '#app/modules/rad/components/RadiologyPane.vue'
-import RadiologyResource, { RADIOLOGY_RETURN_MESSAGE } from '#app/modules/rad/RadiologyResource'
+import RadiologyResource, {
+    RADIOLOGY_CLEAR_MESSAGE,
+    RADIOLOGY_HIGHLIGHT_MESSAGE,
+    RADIOLOGY_RETURN_MESSAGE,
+} from '#app/modules/rad/RadiologyResource'
 import { sidePaneChild, sidePaneModalities, sidePaneTheme } from '#app/views/sidePane'
 import type { DataResource } from '@epicurrents/core/types'
 
@@ -101,11 +105,13 @@ describe('the radiology pane', () => {
     const options = RadiologyPane as unknown as { methods: Methods }
     const url = `${window.location.origin}/viewer/a`
 
-    /** The pane over a study listed under a recording, recording what it dispatches. */
-    const pane = () => {
+    /** The pane over a study listed under a recording, recording what it dispatches and posts into its frame. */
+    const pane = (holdsFrame = true) => {
         const study = new RadiologyResource('US', url)
         const recording = { childResources: [study], id: 'EEG 1', modality: 'eeg' } as unknown as DataResource
         const dispatched = [] as [string, unknown][]
+        const posted = [] as [unknown, string][]
+        const frameWindow = { postMessage: (message: unknown, origin: string) => posted.push([message, origin]) }
         const vm = {
             $store: {
                 dispatch: (type: string, payload: unknown) => {
@@ -113,13 +119,21 @@ describe('the radiology pane', () => {
                 },
                 state: { APP: { activeDataset: { resources: [{ resource: recording }] } } },
             },
+            frame: { frameWindow: () => frameWindow },
+            holdsFrame,
             resource: study,
             viewerUrl: url,
         } as Record<string, unknown>
         for (const [name, method] of Object.entries(options.methods)) {
             vm[name] = method.bind(vm)
         }
-        return { dispatched, recording, study, vm: vm as typeof vm & Record<string, (...args: unknown[]) => void> }
+        return {
+            dispatched,
+            posted,
+            recording,
+            study,
+            vm: vm as typeof vm & Record<string, (...args: unknown[]) => void>,
+        }
     }
 
     it('closes when its page asks to go back from the page origin', () => {
@@ -140,5 +154,38 @@ describe('the radiology pane', () => {
         const { dispatched, recording, study, vm } = pane()
         vm.openInView()
         expect(dispatched).toEqual([['set-active-child-resource', { child: study, parent: recording }]])
+    })
+
+    /** An interface event as the bus delivers it. */
+    const busEvent = (detail: unknown) => ({ detail }) as unknown as CustomEvent
+
+    it('posts the contacts of an event of its recording into the frame, to the page origin', () => {
+        const { posted, vm } = pane()
+        vm.handleAnnotationHovered(busEvent({ electrodes: ['LA1', 'LA2'], eventId: 'e', resourceId: 'EEG 1' }))
+        vm.handleAnnotationUnhovered(busEvent({ resourceId: 'EEG 1' }))
+        expect(posted).toEqual([
+            [{ contacts: ['LA1', 'LA2'], type: RADIOLOGY_HIGHLIGHT_MESSAGE }, window.location.origin],
+            [{ type: RADIOLOGY_CLEAR_MESSAGE }, window.location.origin],
+        ])
+    })
+
+    it('clears the highlight for an event of its recording on no electrode', () => {
+        const { posted, vm } = pane()
+        vm.handleAnnotationHovered(busEvent({ electrodes: [], eventId: 'e', resourceId: 'EEG 1' }))
+        expect(posted).toEqual([[{ type: RADIOLOGY_CLEAR_MESSAGE }, window.location.origin]])
+    })
+
+    it('ignores the events of another recording', () => {
+        const { posted, vm } = pane()
+        vm.handleAnnotationHovered(busEvent({ electrodes: ['LA1'], eventId: 'e', resourceId: 'EEG 2' }))
+        vm.handleAnnotationUnhovered(busEvent({ resourceId: 'EEG 2' }))
+        vm.handleAnnotationHovered(busEvent(undefined))
+        expect(posted).toEqual([])
+    })
+
+    it('posts nothing while the radiology view holds the frame', () => {
+        const { posted, vm } = pane(false)
+        vm.handleAnnotationHovered(busEvent({ electrodes: ['LA1'], eventId: 'e', resourceId: 'EEG 1' }))
+        expect(posted).toEqual([])
     })
 })

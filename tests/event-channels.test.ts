@@ -9,7 +9,12 @@
 
 import { describe, expect, it } from 'vitest'
 import type { BiosignalMontage, BiosignalResource } from '@epicurrents/core/types'
-import { eventChannelNames, groupSelectionsBySpan, resolveEventChannelIndices } from '../src/app/views/biosignal/eventChannels'
+import {
+    eventChannelNames,
+    eventElectrodeNames,
+    groupSelectionsBySpan,
+    resolveEventChannelIndices,
+} from '../src/app/views/biosignal/eventChannels'
 
 /** Source signals, by index: 0 Fp1, 1 F7, 2 Fp2, 3 F8. */
 const montage = (channels: { name: string, active: number, reference: number[] }[]) =>
@@ -38,6 +43,25 @@ const REFERENTIAL = montage([
 
 const resource = (activeMontage: BiosignalMontage) =>
     ({ recordMontage: RECORD, activeMontage }) as unknown as BiosignalResource
+
+describe('naming the electrodes an event involves', () => {
+    const recorded = { recordMontage: RECORD }
+    it('names the record channels its references resolve to, by name in any case or by index', () => {
+        expect(eventElectrodeNames(recorded, ['fp2', 1])).toEqual(['F7', 'Fp2'])
+    })
+    it('names the electrode of an event created on a derivation', () => {
+        expect(eventElectrodeNames(recorded, eventChannelNames(RECORD, BIPOLAR.channels[1]))).toEqual(['Fp2'])
+    })
+    it('names each electrode once, in record order', () => {
+        expect(eventElectrodeNames(recorded, ['F8', 'Fp1', 'fp1', 0])).toEqual(['Fp1', 'F8'])
+    })
+    it('names nothing for an event on no channel, an unknown channel, or without a record montage', () => {
+        expect(eventElectrodeNames(recorded, [])).toEqual([])
+        expect(eventElectrodeNames(recorded, undefined)).toEqual([])
+        expect(eventElectrodeNames(recorded, ['LA1', 9])).toEqual([])
+        expect(eventElectrodeNames({ recordMontage: null }, ['Fp1'])).toEqual([])
+    })
+})
 
 describe('naming the channels an event is created on', () => {
     it('names the electrode a derivation is active on, not the derivation', () => {

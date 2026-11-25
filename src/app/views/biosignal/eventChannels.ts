@@ -116,6 +116,43 @@ function referenceToSourceIndices (montage: BiosignalMontage, reference: number 
 }
 
 /**
+ * Name the electrodes an annotation on `channels` involves: the record-montage channels whose sources it resolves to,
+ * each named once, in record-montage order. The record montage is the recording as recorded, so its names are the
+ * electrodes' own (`LA1`, not `LA1-LA2`), which is what a consumer outside the viewer, such as an image whose segments
+ * are labelled by contact, can match on. A reference resolves as it does for drawing: by index, or by name matched
+ * case-insensitively, a name matching every record channel it names.
+ *
+ * Returns an empty array for an annotation on no channel and when nothing resolves.
+ * @param resource - The resource the annotation belongs to, for its record montage.
+ * @param channels - The annotation's `channels`, as indices or names in the record montage.
+ */
+export function eventElectrodeNames (
+    resource: Pick<BiosignalResource, 'recordMontage'>,
+    channels: (number | string)[] | undefined,
+): string[] {
+    const recordMontage = resource.recordMontage
+    if (!channels?.length || !recordMontage) {
+        return []
+    }
+    const targets = new Set<number>()
+    for (const reference of channels) {
+        for (const index of referenceToSourceIndices(recordMontage, reference)) {
+            targets.add(index)
+        }
+    }
+    const names = [] as string[]
+    for (const channel of recordMontage.channels) {
+        if (!channel?.name || names.includes(channel.name)) {
+            continue
+        }
+        if (sourceIndices(channel.active).some(source => targets.has(source))) {
+            names.push(channel.name)
+        }
+    }
+    return names
+}
+
+/**
  * Find the positions in the active montage at which an annotation on `channels` should be drawn.
  *
  * Returns an empty array when the annotation targets no channel (a general annotation, which the

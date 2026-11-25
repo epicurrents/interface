@@ -73,7 +73,9 @@ import {
     shouldDisplayChannel,
     settingsColorToRgba,
 } from "@epicurrents/core/util"
-import { resolveEventChannelIndices } from "#app/views/biosignal/eventChannels"
+import { EventScopes } from "@epicurrents/core"
+import { InterfaceEvents } from "#events/EventTypes"
+import { eventElectrodeNames, resolveEventChannelIndices } from "#app/views/biosignal/eventChannels"
 import { eventGroupFocus, eventGroupKey, focusedEventIds } from "#app/views/biosignal/eventGroups"
 import { codedEventDescription, eventDisplayName } from "#app/views/biosignal/eventNames"
 import { useStore } from "vuex"
@@ -198,6 +200,9 @@ export default defineComponent({
         }
     },
     watch: {
+        hoveredId (id: string | null, previous: string | null) {
+            this.announceHover(id, previous)
+        },
         pxPerSecond () {
             this.updateAnnotations()
         },
@@ -263,6 +268,30 @@ export default defineComponent({
         annotationColorToBgColor (color: SettingsColor) {
             // Legacy method, may need this later to alter the returned color somehow.
             return settingsColorToRgba(color)
+        },
+        /**
+         * Tell the rest of the application which annotation the pointer is over, so a view beside the recording can
+         * mark what it involves: the event entered with its electrodes, or that the pointer has left the event.
+         * @param id - ID of the hovered annotation, or null when none is.
+         * @param previous - ID of the annotation hovered before.
+         */
+        announceHover (id: string | null, previous: string | null) {
+            const bus = window.__EPICURRENTS__?.EVENT_BUS
+            if (!bus) {
+                return
+            }
+            const event = id ? this.annotationContexts.get(id)?.event : undefined
+            if (event) {
+                bus.dispatchScopedEvent(InterfaceEvents.ANNOTATION_HOVERED, EventScopes.INTERFACE, 'after', {
+                    electrodes: eventElectrodeNames(this.RESOURCE, event.channels),
+                    eventId: event.id,
+                    resourceId: this.RESOURCE.id,
+                })
+            } else if (previous) {
+                bus.dispatchScopedEvent(InterfaceEvents.ANNOTATION_UNHOVERED, EventScopes.INTERFACE, 'after', {
+                    resourceId: this.RESOURCE.id,
+                })
+            }
         },
         cancelPointerDrag () {
             if (this.pointerLeaveHandlers.length) {
@@ -1067,6 +1096,7 @@ export default defineComponent({
         // Remove property update handlers
         this.RESOURCE.removeAllEventListeners(this.ID)
         this.unfocusGroup()
+        this.announceHover(null, this.hoveredId)
         // Remove key handlers.
         window.removeEventListener('keydown', this.handleKeydown, false)
         window.removeEventListener('keyup', this.handleKeyup, false)
