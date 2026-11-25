@@ -20,7 +20,7 @@ import { T } from "#i18n"
 import { BiosignalMontage } from "@epicurrents/core/types"
 import { DropdownGroup, DropdownItem, ControlElement } from "#types/interface"
 import ControlsBar from "#app/controls/ControlsBar.vue"
-import { useEegContext } from ".."
+import { setupPresentation, useEegContext } from ".."
 import { useStore } from "vuex"
 
 // Child components
@@ -346,7 +346,11 @@ export default defineComponent({
                 const c = control('timebase')
                 // Construct timebase.
                 c.groups = []
+                // A recording whose setup has timebases of its own is offered those, and only in the units they name.
+                const presentation = setupPresentation(this.SETTINGS, this.RESOURCE.setup?.name)
+                const ownTimebases = presentation?.timebases ?? null
                 const timebaseTypes = Object.entries(this.SETTINGS.timebase)
+                                            .filter(([tbName]) => !ownTimebases || ownTimebases[tbName]?.length)
                 timebaseTypes.sort((a, b) => a[0].localeCompare(b[0]))
                 for (const [tbName, timebase] of timebaseTypes) {
                     const tbGroup = {
@@ -354,7 +358,7 @@ export default defineComponent({
                         label: '', // The dropdown is too narrow for a label.
                         items: [] as DropdownItem[],
                     } as DropdownGroup
-                    const availableTimebases = timebase.availableValues
+                    const availableTimebases = ownTimebases?.[tbName] ?? timebase.availableValues
                     for (const tb of availableTimebases) {
                         tbGroup.items.push({
                             id: `timebase-${tbName}-${tb}`,

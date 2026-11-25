@@ -211,6 +211,12 @@ export const runtime = {
                 }
             }
         }
+        // Presentations per setup, over the ones the modules registered; see `presentations.ts`.
+        if (config.setupPresentations) {
+            for (const [setup, presentation] of Object.entries(config.setupPresentations)) {
+                settings.setupPresentations[setup] = presentation
+            }
+        }
         // Skip default setups flag. Read by EegRecording when it applies its setups, so it has to
         // land on the module settings.
         if (config.skipDefaultSetups !== undefined) {
@@ -425,6 +431,7 @@ export const useEegContext = (store: EpiCStore, component?: string) => {
     }
 }
 
+export { registerSetupPresentation, setupPresentation } from './presentations'
 export { schemas, settings }
 export type {
     EegModuleConfiguration,
@@ -432,4 +439,5 @@ export type {
     HedScorePolicyProvider,
     LeadFieldData,
     LeadFieldProvider,
+    SetupPresentation,
 } from "./types"

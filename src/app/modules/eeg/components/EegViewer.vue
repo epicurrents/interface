@@ -38,6 +38,7 @@
                             />
                             <!-- Timebase -->
                             <timescale-grid v-if="viewReady"
+                                :gridSteps="gridSteps"
                                 :pxPerSecond="pxPerSecond"
                                 :viewerSize="plotDimensions"
                             />
@@ -303,7 +304,7 @@
 import { computed, defineComponent, PropType, reactive, Ref, ref, toRef } from 'vue'
 import { T } from '#i18n'
 import { settingsColorToRgba } from '@epicurrents/core/util'
-import { useEegContext } from '../'
+import { setupPresentation, useEegContext } from '../'
 import { useStore } from 'vuex'
 import { NUMERIC_ERROR_VALUE } from '@epicurrents/core/util'
 import { NO_POINTER_BUTTON_DOWN } from '#util'
@@ -899,6 +900,10 @@ export default defineComponent({
             return this.RESOURCE.annotationsLocked
                 ? ['events']
                 : ['create', 'events']
+        },
+        /** The time grid of the recording's setup presentation, if it has one. */
+        gridSteps (): [number, number][] {
+            return setupPresentation(this.SETTINGS, this.RESOURCE.setup?.name)?.gridSteps ?? []
         },
         /** Height the trend strip would receive given the current bottom-slot size. */
         trendHeight (): number {
@@ -2261,8 +2266,10 @@ export default defineComponent({
             this.RESOURCE.sensitivity = sensitivity.default*(sensitivity.scale || 1)
         }
         if (!this.RESOURCE.timebase) {
-            this.RESOURCE.timebaseUnit = this.SETTINGS.timebaseUnit
-            this.RESOURCE.timebase = this.SETTINGS.timebase[this.SETTINGS.timebaseUnit].default
+            // A recording whose setup has a presentation of its own opens on that presentation's timebase.
+            const opening = setupPresentation(this.SETTINGS, this.RESOURCE.setup?.name)?.timebase
+            this.RESOURCE.timebaseUnit = opening?.unit ?? this.SETTINGS.timebaseUnit
+            this.RESOURCE.timebase = opening?.value ?? this.SETTINGS.timebase[this.SETTINGS.timebaseUnit].default
         }
         if (!this.RESOURCE.filters.highpass) {
             this.RESOURCE.setHighpassFilter(this.SETTINGS.filters.highpass.default)

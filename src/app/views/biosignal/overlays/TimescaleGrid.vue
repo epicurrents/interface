@@ -14,15 +14,17 @@
             />
             <line v-for="(xPos, idx) of majorLines" :key="`grid-major-${idx}`"
                 :x1="xPos" :x2="xPos" y1="0" :y2="height"
+                fill="none"
+                shape-rendering="crispEdges"
                 :stroke="settingsColorToRgba(SETTINGS.grid.major.color)"
                 :stroke-width="SETTINGS.grid.major.width"
-                fill="none"
             />
             <line v-for="(xPos, idx) of minorLines" :key="`grid-minor-${idx}`"
                 :x1="xPos" :x2="xPos" y1="0" :y2="height"
+                fill="none"
+                shape-rendering="crispEdges"
                 :stroke="settingsColorToRgba(SETTINGS.grid.minor.color)"
                 :stroke-width="SETTINGS.grid.minor.width"
-                fill="none"
             />
         </svg>
     </div>
@@ -38,6 +40,14 @@ import { useBiosignalContext } from "#config"
 export default defineComponent({
     name: 'TimescaleGrid',
     props: {
+        /**
+         * The time grid as `[page length, step]` pairs in seconds in ascending order of page length: from that page
+         * length up, a major line falls every `step` seconds. With none, or below the first, it falls every second.
+         */
+        gridSteps: {
+            type: Array as PropType<[number, number][]>,
+            default: () => [],
+        },
         pxPerSecond: {
             type: Number,
             default: 0,
@@ -70,6 +80,9 @@ export default defineComponent({
         }
     },
     watch: {
+        gridSteps () {
+            this.drawGrid()
+        },
         pxPerSecond () {
             this.drawGrid()
         },
@@ -104,21 +117,52 @@ export default defineComponent({
                     this.isoelLines.push((1 - chan.offset.baseline)*this.height)
                 }
             }
-            // Build major gridlines
+            // Major lines every grid step and minor lines at a fifth of it, placed by index so that a long step does
+            // not accumulate rounding error across the page. On a page of fixed seconds the step is rarely a whole
+            // number of pixels, so each line is snapped to the pixel grid to stay sharp, and the spacing varies by a
+            // pixel instead.
+            // The plot's current width, which `width` exceeds after the plot has narrowed.
+            const pageWidth = this.viewerSize[0]
+            const majorPx = this.pxPerSecond*this.gridStep()
+            const minorPx = majorPx/5
             this.majorLines.splice(0)
             if (this.SETTINGS.grid.major.show) {
-                for (let i=this.pxPerSecond; i<this.width; i+=this.pxPerSecond) {
-                    this.majorLines.push(i)
+                for (let i=1; i*majorPx<pageWidth; i++) {
+                    this.majorLines.push(this.crisp(i*majorPx, this.SETTINGS.grid.major.width))
                 }
             }
             this.minorLines.splice(0)
             if (this.SETTINGS.grid.minor.show) {
-                for (let i=this.pxPerSecond/5; i<this.width; i+=this.pxPerSecond/5) {
-                    if (i%this.pxPerSecond > 1) {
-                        this.minorLines.push(i)
+                for (let i=1; i*minorPx<pageWidth; i++) {
+                    if (i%5) {
+                        this.minorLines.push(this.crisp(i*minorPx, this.SETTINGS.grid.minor.width))
                     }
                 }
             }
+        },
+        /**
+         * `x` snapped to where a vertical line `lineWidth` pixels wide covers whole pixels: a pixel boundary for an
+         * even width and a pixel centre for an odd one.
+         */
+        crisp (x: number, lineWidth: number) {
+            return Math.round(lineWidth) % 2 ? Math.floor(x) + 0.5 : Math.round(x)
+        },
+        /**
+         * Seconds between major grid lines: the step of the last pair in `gridSteps` whose page length the page in view
+         * reaches, and one second when it reaches none.
+         */
+        gridStep () {
+            const steps = this.gridSteps
+            // The plot's current width, not `width`, which the grid keeps at its widest so it never has to shrink. A
+            // small tolerance, since the page length is derived from pixels and 30 s per page may read 29.9999.
+            const pageLength = this.viewerSize[0]/this.pxPerSecond + 1e-6
+            let step = 1
+            for (const [fromLength, stepSeconds] of steps) {
+                if (pageLength >= fromLength && stepSeconds > 0) {
+                    step = stepSeconds
+                }
+            }
+            return step
         },
         resize () {
             this.width = this.viewerSize[0]

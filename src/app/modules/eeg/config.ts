@@ -897,6 +897,9 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         },
     },
     sensitivityUnit: 'uVperCm',
+    // Filled by the modules that present a setup of their own, through `registerSetupPresentation`. Without a
+    // prototype, so a setup named after an object member is not found in it.
+    setupPresentations: Object.create(null),
     timebase: {
         secPerPage: {
             availableValues: [5, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 50, 55, 60],

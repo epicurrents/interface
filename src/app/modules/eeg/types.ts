@@ -252,6 +252,12 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
      *   disabled.
      */
     notchDefaultFrequency: 50 | 60 | 0
+    /**
+     * How a recording of the named setup is presented where it differs from these settings, keyed by setup name. A
+     * module whose studies open in the EEG viewer registers one with `registerSetupPresentation`; a recording whose
+     * setup has no entry is presented by these settings alone.
+     */
+    setupPresentations: { [setup: string]: SetupPresentation }
     timeline: {
         labelSpacing: number
     }
@@ -420,6 +426,11 @@ export type EegModuleConfiguration = ModuleConfiguration & {
      */
     ratio?: Partial<NonNullable<EegModuleSettings['ratio']>>
     skipDefaultSetups?: boolean
+    /**
+     * Presentations of recordings by setup; see `EegInterfaceSettings.setupPresentations`. Merged over the registered
+     * ones by setup, so an entry replaces the presentation of its setup whole.
+     */
+    setupPresentations?: EegInterfaceSettings['setupPresentations']
     /** Derivations for the spectrogram trend, when it should not share the aEEG ones. */
     spectrogram?: Partial<NonNullable<EegModuleSettings['spectrogram']>>
     navigator?: Partial<EegInterfaceSettings['navigator']>
@@ -445,4 +456,29 @@ export type EegToolProperties = {
     radius?: number
     style?: string
     width?: number
+}
+
+/**
+ * Presentation of a recording of one setup, in place of the EEG settings'; see
+ * `EegInterfaceSettings.setupPresentations`.
+ */
+export type SetupPresentation = {
+    /**
+     * The time grid as `[page length, step]` pairs in seconds in ascending order of page length: from that page length
+     * up, a major grid line falls every `step` seconds instead of every second, with minor lines at a fifth of the step
+     * as always. A page shorter than the first pair keeps the one-second grid. The page length is the one in view, so
+     * the steps apply under any timebase.
+     * @example
+     * // Major lines every 5 s from 30 s per page, every 10 s from 90 s:
+     * gridSteps = [[30, 5], [90, 10]]
+     */
+    gridSteps?: [number, number][]
+    /** The timebase a recording opens on, when it has none of its own. */
+    timebase?: { unit: string, value: number }
+    /**
+     * The timebases offered, as values per timebase unit, in place of the module's. A unit left out is not offered.
+     * @example
+     * timebases = { secPerPage: [10, 30, 60] }
+     */
+    timebases?: { [unit: string]: number[] }
 }

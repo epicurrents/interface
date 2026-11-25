@@ -88,6 +88,10 @@ registerRadiology(ctx, { allowedViewerOrigins: ['https://viewer.example.org'] })
 
 A study whose page is of any other origin is refused when it is listed or loaded. Each study shown gets a frame of its own, so one viewer runs at a time. The footer's trail leads back to the dataset and, for a study attached to another resource (its `parent`, which the host sets), to that resource; the framed page takes the nearest step by posting `{ type: 'epicurrents:radiology:return' }` to its parent, which is honoured only from the frame's own window and the origin of the page it was pointed at, while that study is the one shown. Switching between the dark radiology view and a light one crossfades the page where the browser has the View Transitions API. Details in [AGENTS.md → Radiology module](AGENTS.md#radiology-module).
 
+## Polysomnography
+
+The `psg` module (`@epicurrents/interface/modules/psg`) holds how a sleep study is presented in the EEG viewer, which it opens in: on one 30-second epoch, with page lengths up to five minutes and a time grid that coarsens as the page lengthens. It has no viewer of its own. Call `registerPsgPresentation()` from the registrar that adds the polysomnography importers; it registers the presentation with the EEG module for the study's setup, `default:psg`. A module whose studies open in the EEG viewer presents its own setup the same way, through `registerSetupPresentation(setup, presentation)` from `@epicurrents/interface/modules/eeg`.
+
 ## Development notes
 
 **Icons**

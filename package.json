@@ -59,6 +59,11 @@
       "import": "./dist/modules/pdf.js",
       "default": "./dist/modules/pdf.js"
     },
+    "./modules/psg": {
+      "types": "./dist/app/modules/psg/index.d.ts",
+      "import": "./dist/modules/psg.js",
+      "default": "./dist/modules/psg.js"
+    },
     "./window": {
       "types": "./dist/app/windows/index.d.ts",
       "import": "./dist/window.js",
