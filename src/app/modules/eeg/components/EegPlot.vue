@@ -14,6 +14,8 @@
             @wheel="handleWheelEvent"
             @contextmenu.prevent="null"
         ></div>
+        <!-- The plot borders, drawn over the plot so they take no room from the canvas the grid is aligned with. -->
+        <div ref="frame" class="frame"></div>
     </div>
 </template>
 
@@ -143,6 +145,7 @@ export default defineComponent({
         const visibleChannels = ref(0)
         const wheelDelta = ref(0)
         const wglPlot = ref<WebGlPlot | null>(null)
+        const frame = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         const wrapper = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         return {
             canvas,
@@ -184,6 +187,8 @@ export default defineComponent({
             /** How much the pointer wheel has rotated since last triggered event. */
             wheelDelta,
             wglPlot,
+            /** Element the plot borders are drawn on, over the plot. */
+            frame,
             /** Wrapping element around the plot container. */
             wrapper,
             // Scope properties
@@ -848,38 +853,39 @@ export default defineComponent({
         resize () {
             this.wrapper.style.width = `${this.dimensions[0]}px`
             this.wrapper.style.height = `${this.dimensions[1]}px`
-            // Update channel labels
+            // Borders go on the frame over the plot rather than on the wrapper, where they would narrow the canvas
+            // and offset it from the time grid, which spans the full dimensions.
             if (this.SETTINGS.border.left) {
                 const borderStyle = this.SETTINGS.border.left.style
                 const borderWidth = this.SETTINGS.border.left.width
                 const borderColor = settingsColorToRgba(this.SETTINGS.border.left.color)
-                this.wrapper.style.borderLeft = `${borderStyle} ${borderWidth}px ${borderColor}`
+                this.frame.style.borderLeft = `${borderStyle} ${borderWidth}px ${borderColor}`
             } else {
-                this.wrapper.style.borderLeft = `none`
+                this.frame.style.borderLeft = `none`
             }
             if (this.SETTINGS.border.right) {
                 const borderStyle = this.SETTINGS.border.right.style
                 const borderWidth = this.SETTINGS.border.right.width
                 const borderColor = settingsColorToRgba(this.SETTINGS.border.right.color)
-                this.wrapper.style.borderRight = `${borderStyle} ${borderWidth}px ${borderColor}`
+                this.frame.style.borderRight = `${borderStyle} ${borderWidth}px ${borderColor}`
             } else {
-                this.wrapper.style.borderRight = `none`
+                this.frame.style.borderRight = `none`
             }
             if (this.SETTINGS.border.top) {
                 const borderStyle = this.SETTINGS.border.top.style
                 const borderWidth = this.SETTINGS.border.top.width
                 const borderColor = settingsColorToRgba(this.SETTINGS.border.top.color)
-                this.wrapper.style.borderTop = `${borderStyle} ${borderWidth}px ${borderColor}`
+                this.frame.style.borderTop = `${borderStyle} ${borderWidth}px ${borderColor}`
             } else {
-                this.wrapper.style.borderTop = `none`
+                this.frame.style.borderTop = `none`
             }
             if (this.SETTINGS.border.bottom) {
                 const borderStyle = this.SETTINGS.border.bottom.style
                 const borderWidth = this.SETTINGS.border.bottom.width
                 const borderColor = settingsColorToRgba(this.SETTINGS.border.bottom.color)
-                this.wrapper.style.borderBottom = `${borderStyle} ${borderWidth}px ${borderColor}`
+                this.frame.style.borderBottom = `${borderStyle} ${borderWidth}px ${borderColor}`
             } else {
-                this.wrapper.style.borderBottom = `none`
+                this.frame.style.borderBottom = `none`
             }
         },
         /**
@@ -1227,5 +1233,10 @@ export default defineComponent({
     .plot {
         width: 100%;
         height: 100%;
+    }
+    .frame {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
     }
 </style>
