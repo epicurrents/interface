@@ -987,6 +987,13 @@ export default defineComponent({
             return cursorEventMatcher(codes, index.value)
         },
         /**
+         * The main cursor's position in seconds from the start of the recording, which is how the cursor keeps it, or
+         * the start of the view when there is no cursor.
+         */
+        mainCursorTime (): number {
+            return this.cursors?.mainCursorPos ?? this.RESOURCE.viewStart
+        },
+        /**
          * Announce the events under the main cursor that the settings name, so a view beside the recording can follow
          * them as the cursor moves.
          * @param position - The main cursor's position, in seconds from the start of the recording.
@@ -1702,7 +1709,7 @@ export default defineComponent({
                                 const eventProps = { ...classProps } as typeof classProps & { start?: number }
                                 if (!this.plotSelections.length) {
                                     // If no segments are selected, create the event at cursor position.
-                                    eventProps.start = this.RESOURCE.viewStart + (this.cursors?.mainCursorPos || 0)
+                                    eventProps.start = this.mainCursorTime()
                                 }
                                 this.createEvents(eventProps)
                                 this.hotkeyEvents.annotation = false
@@ -1739,7 +1746,7 @@ export default defineComponent({
                         if (this.plotSelections.length) {
                             this.copyToSelections(this.lastAnnotation)
                         } else {
-                            const time = this.RESOURCE.viewStart + (this.cursors?.mainCursorPos || 0)
+                            const time = this.mainCursorTime()
                             this.copyAnnotation(this.lastAnnotation, [{ channels: [], range: [time, time] }])
                         }
                     }
