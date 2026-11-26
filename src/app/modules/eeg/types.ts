@@ -83,6 +83,18 @@ export type HedScorePolicy = {
 export type HedScorePolicyProvider = () => Promise<HedScorePolicy | null>
 
 export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
+    /**
+     * The annotation events whose electrodes the viewer announces while its main cursor is within them, so a view
+     * beside the recording can follow them as the cursor moves.
+     */
+    cursorEvents: {
+        /**
+         * The codes that count, by standard: an event counts when its code under one of the standards is among those
+         * listed. Under `hed` a term counts with every term below it in HED-SCORE, and a code counts when any of its
+         * tags does. An empty object announces nothing.
+         */
+        codes: Record<string, string[]>
+    }
     /** Per-trend display settings — keyed by trend id (`aeeg`, `ratio`, `pdbsi`,
      *  future trend types). Display-only knobs live here, not in
      *  `CommonBiosignalSettings.trends`, so the trend worker / processor never

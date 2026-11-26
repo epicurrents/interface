@@ -120,6 +120,7 @@ describe('the radiology pane', () => {
                 state: { APP: { activeDataset: { resources: [{ resource: recording }] } } },
             },
             frame: { frameWindow: () => frameWindow },
+            highlight: { cursor: [], hovered: false },
             holdsFrame,
             resource: study,
             viewerUrl: url,
@@ -180,6 +181,36 @@ describe('the radiology pane', () => {
         vm.handleAnnotationHovered(busEvent({ electrodes: ['LA1'], eventId: 'e', resourceId: 'EEG 2' }))
         vm.handleAnnotationUnhovered(busEvent({ resourceId: 'EEG 2' }))
         vm.handleAnnotationHovered(busEvent(undefined))
+        expect(posted).toEqual([])
+    })
+
+    it('posts the contacts of the events under its recording\'s cursor, and clears them when there are none', () => {
+        const { posted, vm } = pane()
+        vm.handleCursorEventsChanged(busEvent({ electrodes: ['LA1'], eventIds: ['s'], resourceId: 'EEG 1', time: 3 }))
+        vm.handleCursorEventsChanged(busEvent({ electrodes: [], eventIds: [], resourceId: 'EEG 1', time: 9 }))
+        expect(posted).toEqual([
+            [{ contacts: ['LA1'], type: RADIOLOGY_HIGHLIGHT_MESSAGE }, window.location.origin],
+            [{ type: RADIOLOGY_CLEAR_MESSAGE }, window.location.origin],
+        ])
+    })
+
+    it('keeps a hovered label\'s contacts over the cursor\'s, and returns to the cursor\'s when the pointer leaves', () => {
+        const { posted, vm } = pane()
+        vm.handleCursorEventsChanged(busEvent({ electrodes: ['LA1'], eventIds: ['s'], resourceId: 'EEG 1', time: 3 }))
+        vm.handleAnnotationHovered(busEvent({ electrodes: ['RB2'], eventId: 'e', resourceId: 'EEG 1' }))
+        vm.handleCursorEventsChanged(busEvent({ electrodes: ['LA1', 'LA2'], eventIds: ['s', 't'], resourceId: 'EEG 1' }))
+        vm.handleAnnotationUnhovered(busEvent({ resourceId: 'EEG 1' }))
+        expect(posted.map(([message]) => message)).toEqual([
+            { contacts: ['LA1'], type: RADIOLOGY_HIGHLIGHT_MESSAGE },
+            { contacts: ['RB2'], type: RADIOLOGY_HIGHLIGHT_MESSAGE },
+            { contacts: ['LA1', 'LA2'], type: RADIOLOGY_HIGHLIGHT_MESSAGE },
+        ])
+    })
+
+    it('ignores the cursor of another recording', () => {
+        const { posted, vm } = pane()
+        vm.handleCursorEventsChanged(busEvent({ electrodes: ['LA1'], eventIds: ['s'], resourceId: 'EEG 2' }))
+        vm.handleCursorEventsChanged(busEvent(undefined))
         expect(posted).toEqual([])
     })
 

@@ -54,8 +54,10 @@
  *
  * While the pointer is over an annotation event of the recording the study is attached to, the pane posts the event's
  * electrode names into the frame (`epicurrents:radiology:highlight`), and takes the highlight back when the pointer
- * leaves (`epicurrents:radiology:clear`). Both go to the origin of the page the frame was pointed at only, so a page
- * that has navigated elsewhere receives nothing.
+ * leaves (`epicurrents:radiology:clear`). Otherwise it posts the electrodes of the events the recording's view
+ * announces under its main cursor (`cursor-events-changed`), so dragging the cursor shows which contacts those events
+ * involve at each moment; a hovered label takes their place until the pointer leaves it. Every message goes to the
+ * origin of the page the frame was pointed at only, so a page that has navigated elsewhere receives nothing.
  */
 import { defineComponent, PropType, ref, Ref } from "vue"
 import { useStore } from "vuex"
@@ -73,6 +75,14 @@ import {
 } from "../RadiologyResource"
 import { resolveViewerUrl } from "../viewerUrl"
 import { parentOf } from "../wayBack"
+
+/**
+ * The names an interface event's `electrodes` holds, leaving out anything that is not one.
+ * @param electrodes - The event detail's `electrodes`.
+ */
+function contactNames (electrodes: unknown): string[] {
+    return Array.isArray(electrodes) ? electrodes.filter(name => typeof name === 'string' && name) : []
+}
 
 export default defineComponent({
     name: "RadiologyPane",
@@ -97,6 +107,11 @@ export default defineComponent({
         return {
             ID,
             frame,
+            /**
+             * What the frame is asked to highlight: the contacts of the events under the recording's main cursor, and
+             * whether the pointer is over an event's label, whose contacts take their place while it is.
+             */
+            highlight: { cursor: [] as string[], hovered: false },
             unsubscribers: [] as (() => void)[],
         }
     },
@@ -140,20 +155,33 @@ export default defineComponent({
             if (!this.isOwnRecording(detail?.resourceId)) {
                 return
             }
-            const contacts = (detail?.electrodes ?? []).filter(name => typeof name === 'string' && name)
-            this.postToFrame(
-                contacts.length
-                    ? { type: RADIOLOGY_HIGHLIGHT_MESSAGE, contacts }
-                    : { type: RADIOLOGY_CLEAR_MESSAGE }
-            )
+            this.highlight.hovered = true
+            this.postContacts(contactNames(detail?.electrodes))
         },
         /**
-         * Take back the highlight when the pointer leaves an event of the recording the study is attached to.
+         * Return to the contacts of the events under the cursor, or take back the highlight, when the pointer leaves
+         * an event of the recording the study is attached to.
          * @param event - The `annotation-unhovered` interface event.
          */
         handleAnnotationUnhovered (event: Event) {
             if (this.isOwnRecording((event as CustomEvent).detail?.resourceId)) {
-                this.postToFrame({ type: RADIOLOGY_CLEAR_MESSAGE })
+                this.highlight.hovered = false
+                this.postContacts(this.highlight.cursor)
+            }
+        },
+        /**
+         * Highlight the contacts of the events under the main cursor of the recording the study is attached to, unless
+         * the pointer is over an event's label, whose contacts stay highlighted until it leaves.
+         * @param event - The `cursor-events-changed` interface event.
+         */
+        handleCursorEventsChanged (event: Event) {
+            const detail = (event as CustomEvent).detail as { electrodes?: string[], resourceId?: string } | undefined
+            if (!this.isOwnRecording(detail?.resourceId)) {
+                return
+            }
+            this.highlight.cursor = contactNames(detail?.electrodes)
+            if (!this.highlight.hovered) {
+                this.postContacts(this.highlight.cursor)
             }
         },
         /**
@@ -183,6 +211,17 @@ export default defineComponent({
             if (parent) {
                 this.$store.dispatch('set-active-child-resource', { child: this.resource, parent })
             }
+        },
+        /**
+         * Ask the frame to highlight `contacts`, or to take back its highlight when there are none.
+         * @param contacts - Names of the contacts to highlight.
+         */
+        postContacts (contacts: string[]) {
+            this.postToFrame(
+                contacts.length
+                    ? { type: RADIOLOGY_HIGHLIGHT_MESSAGE, contacts }
+                    : { type: RADIOLOGY_CLEAR_MESSAGE }
+            )
         },
         /**
          * Post a message into the frame, to the origin of the page it was pointed at. Nothing is posted while the pane
@@ -219,6 +258,13 @@ export default defineComponent({
                 bus.addScopedEventListener(
                     InterfaceEvents.ANNOTATION_UNHOVERED,
                     this.handleAnnotationUnhovered,
+                    this.ID,
+                    EventScopes.INTERFACE,
+                    'after',
+                ),
+                bus.addScopedEventListener(
+                    InterfaceEvents.CURSOR_EVENTS_CHANGED,
+                    this.handleCursorEventsChanged,
                     this.ID,
                     EventScopes.INTERFACE,
                     'after',

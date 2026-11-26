@@ -125,7 +125,7 @@
                                 :overlay="overlay"
                                 :pxPerSecond="pxPerSecond"
                                 :viewRange="viewRange"
-                                v-on:main-cursor-position=""
+                                v-on:main-cursor-position="handleMainCursorPosition"
                             ></vertical-cursors>
                             <viewer-overlay ref="overlay"
                             ></viewer-overlay>
@@ -336,6 +336,8 @@ import { registerCodeGrouper } from '#app/views/biosignal/eventGroups'
 import type { HedScoreTermIndex } from '@epicurrents/eeg-module/types'
 import type { HedScorePolicy } from '../types'
 import { eventDisplayName, registerCodeNamer } from '#app/views/biosignal/eventNames'
+import { CursorEventAnnouncer } from '#app/views/biosignal/cursorEvents'
+import { cursorEventMatcher, needsHedIndex } from '../cursorEvents'
 import { findingPolicy, hedFindingName } from '../findings'
 import {
     canonicalElectrode,
@@ -705,10 +707,16 @@ export default defineComponent({
             }
         )
 
+        /** The events under the main cursor, announced for a view beside the recording, with the index they need. */
+        const cursorEvents = new CursorEventAnnouncer()
+        const cursorEventIndex = { loading: false, value: null as HedScoreTermIndex | null }
+
         return {
             activeCursorTool,
             activeSelection,
             activeMontageVersion,
+            cursorEventIndex,
+            cursorEvents,
             channelsChanged,
             closingPress,
             cmPerSec,
@@ -953,6 +961,42 @@ export default defineComponent({
             this.$nextTick(() => {
                 this.resizeElements()
             })
+        },
+        /**
+         * The matcher for the events the `cursorEvents` setting names. A HED code needs the HED-SCORE index to count a
+         * term's descendants; the first call that needs it starts loading it and matches on the listed terms alone
+         * until it arrives, when the events under the cursor are announced again.
+         */
+        cursorEventMatcher () {
+            const codes = this.SETTINGS.cursorEvents?.codes
+            const index = this.cursorEventIndex
+            if (needsHedIndex(codes) && !index.value && !index.loading) {
+                index.loading = true
+                loadHedScoreIndex().then(loaded => {
+                    index.value = loaded
+                    this.cursorEvents.refresh(this.cursorEventMatcher())
+                }).catch(error => {
+                    Log.warn(
+                        ['Could not load the HED-SCORE index for the events under the cursor.', String(error)],
+                        this.$options.name!,
+                    )
+                }).finally(() => {
+                    index.loading = false
+                })
+            }
+            return cursorEventMatcher(codes, index.value)
+        },
+        /**
+         * Announce the events under the main cursor that the settings name, so a view beside the recording can follow
+         * them as the cursor moves.
+         * @param position - The main cursor's position, in seconds from the start of the recording.
+         */
+        handleMainCursorPosition (position: number) {
+            this.cursorEvents.announce(this.RESOURCE, position, this.cursorEventMatcher())
+        },
+        /** Announce the events under the main cursor again, after the recording's events changed. */
+        refreshCursorEvents () {
+            this.cursorEvents.refresh(this.cursorEventMatcher())
         },
         /**
          * Override the default I18n translate method.
@@ -2293,6 +2337,7 @@ export default defineComponent({
         // Add property update handlers
         this.RESOURCE.onPropertyChange('activeMontage', this.activeMontageChanged, this.ID)
         this.RESOURCE.onPropertyChange('displayViewStart', this.viewStartUpdated, this.ID)
+        this.RESOURCE.onPropertyChange('events', this.refreshCursorEvents, this.ID)
         this.RESOURCE.onPropertyChange('isActive', () => {
             if (!this.RESOURCE.isActive) {
                 // Remove all event listeners before the resource becomes null.
@@ -2420,6 +2465,8 @@ export default defineComponent({
         if (this.RESOURCE?.id) {
             trendVisibilityByResource.set(this.RESOURCE.id, this.trendVisible)
         }
+        // A view following the events under the cursor learns that the cursor is gone.
+        this.cursorEvents.clear()
         // Clear possible undo and redo state.
         this.$store.commit('set-redoable-action', false)
         this.$store.commit('set-undoable-action', false)

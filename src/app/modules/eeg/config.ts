@@ -725,6 +725,11 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             width: 3,
         },
     },
+    cursorEvents: {
+        codes: {
+            hed: ['Epileptic-seizure', 'Electroencephalographic-seizure'],
+        },
+    },
     defaultMontage: 'rec',
     displayPolarity: -1,
     downsampleLimit: 250,
