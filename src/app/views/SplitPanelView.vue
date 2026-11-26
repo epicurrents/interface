@@ -1,11 +1,12 @@
 <template>
     <wa-split-panel
-        class="split-panel-view"
+        :class="['split-panel-view', { dragging: isDragging }]"
         :disabled="isPrimaryFixed"
         :orientation="orientation"
         :position-in-pixels="primarySize"
         :primary="primarySlot"
         ref="panel"
+        @pointerdown="handlePointerdown"
         @wa-reposition.stop="handleDividerMove"
     >
         <div slot="start" ref="start">
@@ -68,11 +69,13 @@ export default defineComponent({
     components: {
     },
     setup (props) {
+        const isDragging = ref(false)
         const primarySize = ref(props.primaryStartSize)
         const end = ref<HTMLElement>() as Ref<HTMLElement>
         const panel = ref<WaSplitPanel>() as Ref<WaSplitPanel>
         const start = ref<HTMLElement>() as Ref<HTMLElement>
         return {
+            isDragging,
             primarySize,
             end,
             panel,
@@ -172,6 +175,12 @@ export default defineComponent({
         Log (event: any) {
             console.log(event)
         },
+        /** End a drag of the divider, wherever the pointer is released. */
+        endDrag () {
+            this.isDragging = false
+            window.removeEventListener('pointerup', this.endDrag)
+            window.removeEventListener('pointercancel', this.endDrag)
+        },
         handleDividerMove () {
             if (!this.start && !this.end) {
                 // Components have not loaded yet.
@@ -201,6 +210,26 @@ export default defineComponent({
                 this.$emit('resize', dimensions)
             })
         },
+        /**
+         * Start a drag when the divider is pressed. wa-split-panel follows the drag on this document, which a
+         * framed page in either slot takes the pointer events from once the pointer is over it, so the divider
+         * would stop following and the drag never end. While the drag lasts the slots' frames take no pointer
+         * events.
+         * @param event - The press, from anywhere in the panel.
+         */
+        handlePointerdown (event: PointerEvent) {
+            if (this.isPrimaryFixed || event.button !== 0) {
+                return
+            }
+            const onDivider = event.composedPath().some(
+                target => target instanceof Element && target.getAttribute('part') === 'divider'
+            )
+            if (onDivider) {
+                this.isDragging = true
+                window.addEventListener('pointerup', this.endDrag)
+                window.addEventListener('pointercancel', this.endDrag)
+            }
+        },
     },
     beforeMount () {
         // Add component styles to shadow root.
@@ -216,6 +245,7 @@ export default defineComponent({
         })
     },
     beforeUnmount () {
+        this.endDrag()
     },
 })
 </script>
@@ -235,6 +265,9 @@ export default defineComponent({
         cursor: v-bind(dividerCursor);
         opacity: v-bind(dividerOpacity);
         user-select: v-bind(dividerUserSelect);
+    }
+    .split-panel-view.dragging :deep(iframe) {
+        pointer-events: none;
     }
     .split-panel-view > *:not(.divider) {
         height: v-bind(slotHeight);

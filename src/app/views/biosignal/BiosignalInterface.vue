@@ -25,6 +25,7 @@
                         class="viewer"
                         :key="`biosignal-viewer-${$store.state.APP.activeModality}`"
                         ref="viewer"
+                        @pointerdown.capture="reclaimFocus"
                     >
                         <!-- Scoped view -->
                         <template v-for="resource in visibleResources" :key="`viewer-${resource.id}`">
@@ -326,6 +327,18 @@ export default defineComponent({
         paneResized (dimensions: { start: number, end: number }) {
             if (this.paneResource && dimensions.end > 0) {
                 this.paneWidth = dimensions.end
+            }
+        },
+        /**
+         * Take the keyboard back from a framed page, such as the side pane's, when the pointer is pressed over the
+         * viewers. Their hotkeys listen on this window, which receives no key events while a frame has the focus, and
+         * a plot prevents the default action of a press, which is what would otherwise move the focus out of the frame.
+         */
+        reclaimFocus () {
+            const active = ((this.$el as HTMLElement).getRootNode() as Document | ShadowRoot).activeElement
+            if (active instanceof HTMLIFrameElement) {
+                active.blur()
+                window.focus()
             }
         },
         //footerUpdate (update: [any, any]) {

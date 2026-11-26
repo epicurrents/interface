@@ -48,6 +48,31 @@ export default class WebGlPlot implements BiosignalPlot {
     protected _background: WebGlCompatibleColor
     protected _canvas: HTMLCanvasElement
     protected _context: WebGLRenderingContext | null = null
+    /**
+     * Take a new canvas and context in place of a lost one, with the same container, configuration and traces, and
+     * draw the traces again. Chrome keeps a limited number of live WebGL contexts per renderer process and drops the
+     * oldest for every one over, which is this plot's once a page framed beside it creates enough of its own, and it
+     * never gives a context dropped that way back. Left alone, the plot stays blank and Chrome marks the canvas dead
+     * the next time it is drawn on.
+     */
+    protected _handleContextLost = (event: Event) => {
+        event.preventDefault()
+        Log.warn(
+            `The plot lost its WebGL context, most likely to the contexts of another page; taking a new one.`,
+            SCOPE
+        )
+        const container = this._canvas.parentElement as HTMLDivElement | null
+        const traces = this._traces
+        this._createContext(this._params ?? undefined)
+        this._traces = []
+        if (container) {
+            this.addTo(container)
+        }
+        for (const trace of traces) {
+            this.addChannel(trace)
+        }
+        this._updateLines()
+    }
     protected _params: WebGlPlotConfig | null = null
     protected _program: WebGLProgram | null = null
     protected _width: number | string = 0
@@ -113,9 +138,11 @@ export default class WebGlPlot implements BiosignalPlot {
         // Destroy possible pre-existing context.
         if (this._context) {
             this._context = null
+            this._canvas.removeEventListener('webglcontextlost', this._handleContextLost)
             this._canvas.parentElement?.removeChild(this._canvas)
             this._canvas = document.createElement('canvas')
         }
+        this._canvas.addEventListener('webglcontextlost', this._handleContextLost)
         // Config override.
         config = Object.assign({}, defaultConfig, config)
         // Save configuration parameters.
@@ -371,6 +398,10 @@ export default class WebGlPlot implements BiosignalPlot {
     update () {
         if (!this._context) {
             Log.error("Could not update plot, the WebGL canvas was not initialized!", SCOPE)
+            return
+        }
+        if (this._context.isContextLost()) {
+            // A new context is being taken; drawing on the lost one does nothing.
             return
         }
         if (!this._program) {
