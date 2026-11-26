@@ -42,8 +42,10 @@
  * turns out to be blank or unreadable is replaced by a message with a retry, which frames the page anew, and the way
  * back, which the host decides (`back`).
  *
- * Messages posted to the application window by this frame's page are passed on as `message`, and no others, so a host
- * never has to tell its own frame's messages from another's. What a message may ask is the host's decision.
+ * Messages posted by this frame's page to the window holding the frame are passed on as `message`, and no others, so a
+ * host never has to tell its own frame's messages from another's. What a message may ask is the host's decision. The
+ * window holding the frame is the application window, or the Picture-in-Picture window the frame has been moved into;
+ * a frame moved between documents loads its page anew, and is listened to in its new window from that load on.
  */
 import { defineComponent, PropType, ref, Ref } from "vue"
 import { T } from "#i18n"
@@ -85,6 +87,8 @@ export default defineComponent({
             attempt,
             failed,
             frame,
+            /** The windows listened to for the page's messages: the application window and any the frame moved into. */
+            listenedWindows: new Set<Window>(),
             loading,
         }
     },
@@ -126,6 +130,10 @@ export default defineComponent({
                 return
             }
             this.loading = false
+            const holder = frame.ownerDocument?.defaultView
+            if (holder) {
+                this.listenTo(holder)
+            }
             if (!this.viewerUrl || new URL(this.viewerUrl).origin !== window.location.origin) {
                 return
             }
@@ -157,6 +165,16 @@ export default defineComponent({
                 this.$emit('message', event)
             }
         },
+        /**
+         * Listen to `target` for the messages of the frame's page, once.
+         * @param target - A window that holds, or has held, the frame.
+         */
+        listenTo (target: Window) {
+            if (!this.listenedWindows.has(target)) {
+                this.listenedWindows.add(target)
+                target.addEventListener('message', this.handleMessage)
+            }
+        },
         /** Frame the page anew. */
         retry () {
             this.attempt++
@@ -171,10 +189,13 @@ export default defineComponent({
         )
     },
     mounted () {
-        window.addEventListener('message', this.handleMessage)
+        this.listenTo(window)
     },
     beforeUnmount () {
-        window.removeEventListener('message', this.handleMessage)
+        for (const target of this.listenedWindows) {
+            target.removeEventListener('message', this.handleMessage)
+        }
+        this.listenedWindows.clear()
     },
 })
 </script>

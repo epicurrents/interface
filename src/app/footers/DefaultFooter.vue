@@ -15,15 +15,26 @@
         </div>
         <slot></slot>
         <div v-if="paneModalities.length" class="panes">
-            <button v-for="modality of paneModalities" :key="`pane-toggle-${modality}`"
-                :aria-pressed="$store.state.APP.sidePane === modality"
-                class="pane-toggle"
-                :title="$t('Show {name} beside the recording', { name: moduleName(modality) })"
-                type="button"
-                @click="togglePane(modality)"
-            >
-                {{ moduleName(modality) }}
-            </button>
+            <template v-for="modality of paneModalities" :key="`pane-toggle-${modality}`">
+                <button
+                    :aria-pressed="$store.state.APP.sidePane === modality"
+                    class="pane-toggle"
+                    :title="$t('Show {name} beside the recording', { name: moduleName(modality) })"
+                    type="button"
+                    @click="togglePane(modality)"
+                >
+                    {{ moduleName(modality) }}
+                </button>
+                <button v-if="$store.state.APP.sidePane === modality && $store.state.APP.sidePaneMinimised"
+                    :aria-label="$t('Return {name} into the pane', { name: moduleName(modality) })"
+                    class="pane-toggle pane-restore"
+                    :title="$t('Return {name} into the pane', { name: moduleName(modality) })"
+                    type="button"
+                    @click="restorePane"
+                >
+                    <app-icon name="pip_exit"></app-icon>
+                </button>
+            </template>
         </div>
     </AppFooter>
 </template>
@@ -113,6 +124,10 @@ export default defineComponent({
         readChildren () {
             this.children = [...(this.RESOURCE?.childResources ?? [])]
         },
+        /** Restore the minimised side pane, which takes its content back from wherever it was shown. */
+        restorePane () {
+            this.$store.dispatch('set-side-pane-minimised', false)
+        },
         /**
          * Show the children of `modality` in the side pane, or close the pane when it shows them already.
          * @param modality - The modality.
@@ -170,6 +185,11 @@ export default defineComponent({
     }
     .pane-toggle:hover {
         color: var(--epicv-text-main);
+    }
+    .pane-restore {
+        display: flex;
+        align-items: center;
+        padding: 0 0.25rem;
     }
     .pane-toggle[aria-pressed="true"] {
         color: var(--epicv-text-main);

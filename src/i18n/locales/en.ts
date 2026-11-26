@@ -17,6 +17,7 @@ import locExamineTool from "./en/ExamineTool.json"
 import locFindingPicker from "./en/FindingPicker.json"
 import locNavigatorEntry from "./en/NavigatorEntry.json"
 import locNavigatorItem from "./en/NavigatorItem.json"
+import locRadiologyPane from "./en/RadiologyPane.json"
 import locResourceGate from "./en/ResourceGate.json"
 import locSignalExportDialog from "./en/SignalExportDialog.json"
 import locSignalPropertiesTool from "./en/SignalPropertiesTool.json"
@@ -38,6 +39,7 @@ const messagesEN = {
         FindingPicker: locFindingPicker,
         NavigatorEntry: locNavigatorEntry,
         NavigatorItem: locNavigatorItem,
+        RadiologyPane: locRadiologyPane,
         ResourceGate: locResourceGate,
         SignalExportDialog: locSignalExportDialog,
         SignalPropertiesTool: locSignalPropertiesTool,

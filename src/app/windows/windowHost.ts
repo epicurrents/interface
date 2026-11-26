@@ -103,6 +103,12 @@ export interface WindowRequest {
     returnLabel: string
     /** The window's title. */
     title: string
+    /**
+     * Classes giving the window's own surface a theme: the in-page window's frame, or the Picture-in-Picture window's
+     * body, so the area around the content and the window's buttons match content shown in another theme than the
+     * page's. Without them the surface follows the page.
+     */
+    themeClass?: string[]
     /** Distance of an in-page window from the top edge of the viewport, or null to centre it; updated as it moves. */
     top: number | null
     /** Width of the content area in pixels, inside the window's padding; updated as the user resizes the window. */
@@ -135,7 +141,7 @@ export interface WindowRequest {
 }
 
 /** The contract version this module implements. */
-export const WINDOW_HOST_VERSION = 2
+export const WINDOW_HOST_VERSION = 3
 
 /** Pixels of an in-page window's title bar that dragging always leaves inside the viewport. */
 const KEEP_VISIBLE = 48
@@ -583,6 +589,7 @@ class DocumentWindowHost implements WindowHost {
         const frame = document.createElement('div')
         frame.className = 'epicurrents-window'
         frame.classList.toggle('is-resizable', request.resizable)
+        frame.classList.add(...(request.themeClass ?? []))
         frame.setAttribute('aria-label', request.title)
         frame.setAttribute('aria-modal', 'false')
         frame.setAttribute('role', 'dialog')
@@ -740,6 +747,7 @@ class DocumentWindowHost implements WindowHost {
         })
         classObserver.observe(document.documentElement, { attributeFilter: ['class'], attributes: true })
         target.body.classList.toggle('is-fixed', !request.resizable)
+        target.body.classList.add(...(request.themeClass ?? []))
         const body = target.createElement('div')
         body.className = 'epicurrents-window__body'
         if (!request.resizable) {

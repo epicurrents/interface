@@ -91,6 +91,14 @@ export default defineComponent({
             type: String,
             default: 'Return to the page',
         },
+        /**
+         * Classes giving the window's own surface a theme, for content shown in another theme than the page's. Without
+         * them the surface follows the page.
+         */
+        themeClass: {
+            type: [String, Array] as PropType<string | string[]>,
+            default: '',
+        },
         /** The window's title. */
         title: {
             type: String,
@@ -131,6 +139,10 @@ export default defineComponent({
         },
         contextClasses (): string[] {
             const classes = Array.isArray(this.contextClass) ? this.contextClass : this.contextClass.split(' ')
+            return classes.filter(Boolean)
+        },
+        themeClasses (): string[] {
+            const classes = Array.isArray(this.themeClass) ? this.themeClass : this.themeClass.split(' ')
             return classes.filter(Boolean)
         },
     },
@@ -201,6 +213,7 @@ export default defineComponent({
                     pictureInPicture: this.pictureInPicture,
                     resizable: this.resizable,
                     returnLabel: this.returnLabel,
+                    themeClass: this.themeClasses,
                     title: this.title,
                     top: this.top,
                     width: this.width,

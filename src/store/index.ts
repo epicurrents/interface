@@ -232,6 +232,7 @@ export default class AppStore implements InterfaceStoreManager {
                 shadowRoot: null,
                 showOverlay: false,
                 sidePane: null,
+                sidePaneMinimised: false,
                 uiComponentVisible: {
                     controls: true,
                     footer: true,

@@ -71,11 +71,14 @@ import more_vert from '@material-symbols/svg-400/outlined/more_vert.svg?raw'
 import open_in_full from '@material-symbols/svg-400/outlined/open_in_full.svg?raw'
 import open_in_new from '@material-symbols/svg-400/outlined/open_in_new.svg?raw'
 import pause from '@material-symbols/svg-400/outlined/pause.svg?raw'
+import pip_exit from '@material-symbols/svg-400/outlined/pip_exit.svg?raw'
+import picture_in_picture_alt from '@material-symbols/svg-400/outlined/picture_in_picture_alt.svg?raw'
 import play_arrow from '@material-symbols/svg-400/outlined/play_arrow.svg?raw'
 import redo from '@material-symbols/svg-400/outlined/redo.svg?raw'
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw'
 import remove from '@material-symbols/svg-400/outlined/remove.svg?raw'
 import save from '@material-symbols/svg-400/outlined/save.svg?raw'
+import scatter_plot from '@material-symbols/svg-400/outlined/scatter_plot.svg?raw'
 import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw'
 import search from '@material-symbols/svg-400/outlined/search.svg?raw'
 import settings from '@material-symbols/svg-400/outlined/settings.svg?raw'
@@ -91,6 +94,7 @@ import warning from '@material-symbols/svg-400/outlined/warning.svg?raw'
 
 // filled (used for variant="solid")
 import dangerous_filled from '@material-symbols/svg-400/outlined/dangerous-fill.svg?raw'
+import scatter_plot_filled from '@material-symbols/svg-400/outlined/scatter_plot-fill.svg?raw'
 import warning_filled from '@material-symbols/svg-400/outlined/warning-fill.svg?raw'
 
 import { registerIconLibrary } from '@awesome.me/webawesome'
@@ -148,11 +152,14 @@ export const ICON_SVGS: Record<string, { outlined: string; filled?: string }> = 
     open_in_full:                   { outlined: open_in_full },
     open_in_new:                    { outlined: open_in_new },
     pause:                          { outlined: pause },
+    picture_in_picture_alt:         { outlined: picture_in_picture_alt },
+    pip_exit:                       { outlined: pip_exit },
     play_arrow:                     { outlined: play_arrow },
     redo:                           { outlined: redo },
     refresh:                        { outlined: refresh },
     remove:                         { outlined: remove },
     save:                           { outlined: save },
+    scatter_plot:                   { outlined: scatter_plot, filled: scatter_plot_filled },
     schedule:                       { outlined: schedule },
     search:                         { outlined: search },
     settings:                       { outlined: settings },

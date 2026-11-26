@@ -67,6 +67,11 @@ export type AugmentedRuntimeAppModule = Modify<RuntimeAppModule, {
     showOverlay: boolean
     /** Modality of the child resources shown in the side pane, or null when the pane is closed; see `set-side-pane`. */
     sidePane: string | null
+    /**
+     * Whether the side pane is minimised: its content shown elsewhere, as in a detached window, and its width given to
+     * the view; see `set-side-pane-minimised`.
+     */
+    sidePaneMinimised: boolean
     /** Are the listen UI component visible or not. */
     uiComponentVisible: Record<InterfaceComponent, boolean>
     /** Main application view. */

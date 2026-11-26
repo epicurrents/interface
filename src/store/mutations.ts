@@ -37,6 +37,7 @@ export enum MutationTypes {
     SET_REDOABLE_ACTION = 'set-redoable-action',
     SET_SETTINGS_VALUE = 'set-settings-value',
     SET_SIDE_PANE = 'set-side-pane',
+    SET_SIDE_PANE_MINIMISED = 'set-side-pane-minimised',
     SET_UI_COMPONENT_VISIBLE = 'set-ui-component-visible',
     SET_UNDOABLE_ACTION = 'set-undoable-action',
     SET_VIEW = 'set-view',
@@ -80,6 +81,7 @@ export type Mutations<S = State> = {
     [MutationTypes.SET_REDOABLE_ACTION] (state: S, payload: boolean): void
     [MutationTypes.SET_SETTINGS_VALUE] (state: S, payload: { field: string, value: string | number | boolean }): void
     [MutationTypes.SET_SIDE_PANE] (state: S, payload: string | null): void
+    [MutationTypes.SET_SIDE_PANE_MINIMISED] (state: S, payload: boolean): void
     [MutationTypes.SET_UI_COMPONENT_VISIBLE] (state: S, payload: { component: string, value: boolean }): void
     [MutationTypes.SET_UNDOABLE_ACTION] (state: S, payload: boolean): void
     [MutationTypes.SET_VIEW] (state: S, payload: ApplicationView): void
@@ -222,6 +224,10 @@ export const mutations: MutationTree<State> & Mutations = {
     },
     [MutationTypes.SET_SIDE_PANE] (state: State, payload: string | null) {
         state.APP.sidePane = payload
+        state.APP.sidePaneMinimised = false
+    },
+    [MutationTypes.SET_SIDE_PANE_MINIMISED] (state: State, payload: boolean) {
+        state.APP.sidePaneMinimised = payload
     },
     [MutationTypes.SET_UI_COMPONENT_VISIBLE] (state: State, payload: { component: string, value: boolean }) {
         const component = payload.component as keyof typeof state.APP.uiComponentVisible

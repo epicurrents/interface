@@ -4,14 +4,28 @@
  * A child is shown in the pane when its module provides a pane component (`getPaneComponent`), which the caller passes
  * in as `hasPane`. The pane is chosen by modality rather than by resource, so it carries over from one resource to the
  * next that has a child of that modality.
+ *
+ * A view hosting a pane provides it a `SidePaneHost` under `SIDE_PANE_HOST`, which tells the pane its theme for content
+ * it shows outside the view, as in a detached window. A pane whose content has moved elsewhere minimises itself
+ * (`set-side-pane-minimised`): the view gives the pane's width to its viewers, and the footer offers to restore it.
  * @package    epicurrents/interface
  * @copyright  2026 Sampsa Lohi
  * @license    Apache-2.0
  */
 
 import type { DataResource } from '@epicurrents/core/types'
+import type { InjectionKey, Ref } from 'vue'
 
-type Theme = 'dark' | 'light'
+export type Theme = 'dark' | 'light'
+
+/** What a view hosting a side pane offers the pane. */
+export interface SidePaneHost {
+    /** The theme the pane is shown in, for content the pane shows outside the view; null while it shows nothing. */
+    theme: Readonly<Ref<Theme | null>>
+}
+
+/** Injection key of the `SidePaneHost` a view provides its side pane. */
+export const SIDE_PANE_HOST: InjectionKey<SidePaneHost> = Symbol('side-pane-host')
 
 /**
  * The modalities of `resource`'s children that can be shown in a side pane, each once, in the order of the children.

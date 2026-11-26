@@ -311,6 +311,7 @@ describe('the radiology frame', () => {
             attempt: 0,
             failed: false,
             frame: undefined as unknown,
+            listenedWindows: new Set<Window>(),
             loading: !!props.viewerUrl,
         } as Record<string, unknown>
         for (const [name, getter] of Object.entries(options.computed)) {
@@ -401,6 +402,35 @@ describe('the radiology frame', () => {
         vm.frame = undefined
         vm.handleMessage(mine)
         expect(emitted).toHaveLength(1)
+    })
+})
+
+describe('a frame moved into another window', () => {
+    const options = RadiologyFrame as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }
+
+    it('listens to the window holding it from its next load, once, and stops listening to every window it leaves', () => {
+        const listeners = new Map<string, number>()
+        const holder = {
+            addEventListener: (type: string) => listeners.set(`add:${type}`, (listeners.get(`add:${type}`) ?? 0) + 1),
+            removeEventListener: (type: string) => listeners.set(`remove:${type}`, 1),
+        } as unknown as Window
+        const moved = { contentWindow: { location: { href: 'about:blank' } }, ownerDocument: { defaultView: holder } }
+        const vm = {
+            failed: false,
+            frame: moved,
+            listenedWindows: new Set<Window>(),
+            loading: true,
+            viewerUrl: 'https://elsewhere.example/viewer',
+        } as Record<string, unknown>
+        for (const [name, method] of Object.entries(options.methods)) {
+            vm[name] = method.bind(vm)
+        }
+        ;(vm.frameLoaded as (event: unknown) => void)({ target: moved })
+        ;(vm.frameLoaded as (event: unknown) => void)({ target: moved })
+        expect(listeners.get('add:message')).toBe(1)
+        ;(RadiologyFrame as unknown as { beforeUnmount: () => void }).beforeUnmount.call(vm)
+        expect(listeners.get('remove:message')).toBe(1)
+        expect((vm.listenedWindows as Set<Window>).size).toBe(0)
     })
 })
 

@@ -158,6 +158,14 @@ describe('the in-page window', () => {
         expect(frames()[0].classList.contains('is-resizable')).toBe(true)
     })
 
+    it('gives its frame the theme classes of the request, and none without them', async () => {
+        await getWindowHost().open(request({ themeClass: ['epicv-dark-theme', 'wa-dark'] }))
+        expect(frames()[0].classList.contains('wa-dark')).toBe(true)
+        expect(frames()[0].classList.contains('epicv-dark-theme')).toBe(true)
+        await getWindowHost().open(request())
+        expect(frames()[0].classList.contains('wa-dark')).toBe(false)
+    })
+
     it('lets the owner move the content out before the close button removes it', async () => {
         let openWhenCalled = -1
         await getWindowHost().open(request({
@@ -195,6 +203,13 @@ describe('the Picture-in-Picture window', () => {
         expect(handle.body.classList.contains('epicv-app')).toBe(true)
         expect(windows[0].document.title).toBe('Tools')
         expect(frames()).toHaveLength(0)
+    })
+
+    it('gives its body the theme classes of the request, apart from the page\'s document class', async () => {
+        const { windows } = fakePictureInPicture()
+        await getWindowHost().open(request({ pictureInPicture: true, themeClass: ['wa-dark'] }))
+        expect(windows[0].document.body.classList.contains('wa-dark')).toBe(true)
+        expect(windows[0].document.documentElement.classList.contains('wa-dark')).toBe(false)
     })
 
     it('is not used when the request does not allow it', async () => {

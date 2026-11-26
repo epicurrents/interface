@@ -14,7 +14,7 @@
         <div class="content" :style="viewerStyles">
             <!-- Always split, so opening the side pane does not mount the viewers anew. -->
             <split-panel-view
-                :primaryOpen="!!paneResource"
+                :primaryOpen="!!paneResource && !$store.state.APP.sidePaneMinimised"
                 :primarySizeBounds="PANE_BOUNDS"
                 primarySlot="end"
                 :primaryStartSize="paneWidth"
@@ -58,7 +58,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, reactive, ref, Ref, ComponentPublicInstance, shallowReactive, shallowRef } from "vue"
+import { computed, defineComponent, reactive, ref, Ref, ComponentPublicInstance, shallowReactive, shallowRef } from "vue"
 import { T } from "#i18n"
 import type { DataResource } from "@epicurrents/core/types"
 import { useStore } from "vuex"
@@ -70,7 +70,7 @@ import ResourceGate from '#app/views/ResourceGate.vue'
 import SplitPanelView from '#app/views/SplitPanelView.vue'
 import { themeClass } from '#app/appContextClass'
 import { shownResourceKey } from '#app/views/shownResourceKey'
-import { sidePaneChild, sidePaneTheme } from '#app/views/sidePane'
+import { SIDE_PANE_HOST, sidePaneChild, sidePaneTheme, type SidePaneHost, type Theme } from '#app/views/sidePane'
 import { applicationViews, useContext } from "#root/src/config"
 
 /** Name of this view, as registered. */
@@ -131,6 +131,7 @@ export default defineComponent({
         const children = shallowRef([] as DataResource[])
         /** Width of the side pane in pixels, kept while it is closed so it reopens as it was. */
         const paneWidth = ref(0)
+
         /** The resource whose children are listened to. */
         const parent = null as DataResource | null
         const rso = null as ResizeObserver | null
@@ -169,10 +170,14 @@ export default defineComponent({
         },
         /** Classes of the side pane: the theme it is shown in. */
         paneClass (): string[] {
+            return ['pane', ...this.paneThemeClass]
+        },
+        /** The theme the side pane is shown in, null while it shows nothing. */
+        paneTheme (): Theme | null {
             const child = this.paneResource
             const parent = this.shownResource
             if (!child || !parent) {
-                return ['pane']
+                return null
             }
             const view = this.$store.state.APP.view
             const childView = this.$store.state.INTERFACE.modules.get(child.modality)?.settings?.compatibleView
@@ -183,7 +188,11 @@ export default defineComponent({
                 ownView ? (ownView.theme || ownView.defaultTheme) : null,
                 view.theme || view.defaultTheme,
             )
-            return ['pane', ...themeClass(theme)]
+            return theme
+        },
+        /** Classes of the theme the side pane is shown in, none while it shows nothing. */
+        paneThemeClass (): string[] {
+            return this.paneTheme ? themeClass(this.paneTheme) : []
         },
         /**
          * The child of the shown resource the side pane shows, or null when it shows none. None while another view is
@@ -249,6 +258,7 @@ export default defineComponent({
             if (value && !previous && !this.paneWidth) {
                 this.paneWidth = Math.round((this.$el as HTMLElement).offsetWidth*PANE_OPENING_SHARE)
             }
+
         },
         shownResource: {
             handler (value: DataResource | null) {
@@ -354,6 +364,12 @@ export default defineComponent({
                 this.viewerHeight = elements[0].borderBoxSize[0].blockSize
             }
         },
+    },
+    provide () {
+        const host: SidePaneHost = {
+            theme: computed(() => this.paneTheme),
+        }
+        return { [SIDE_PANE_HOST as symbol]: host }
     },
     beforeMount () {
         this.$store.dispatch(

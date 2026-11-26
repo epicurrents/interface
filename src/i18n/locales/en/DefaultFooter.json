@@ -3,5 +3,6 @@
     "{n} warnings": "{n} warning | {n} warnings",
     "Loading studies from {c}...": "Loading studies from {c}...",
     "Memory use: {p} % ({u} / {t} MiB)": "Memory use: {p} % ({u} / {t} MiB)",
+    "Return {name} into the pane": "Return {name} into the pane",
     "Show {name} beside the recording": "Show {name} beside the recording"
 }

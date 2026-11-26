@@ -54,9 +54,9 @@ const localeKeys = (): Set<string> => {
  * component or the component has no file. The name is the one the component passes to `T`.
  */
 const componentKeys = (source: string): Set<string> => {
-    const declared = /^    name: (?:'([^']+)'|([A-Z_]+)),/m.exec(source)
-    const name = declared?.[1]
-        ?? (declared?.[2] && new RegExp(`^const ${declared[2]} = '([^']+)'`, 'm').exec(source)?.[1])
+    const declared = /^    name: (?:'([^']+)'|"([^"]+)"|([A-Z_]+)),/m.exec(source)
+    const name = declared?.[1] ?? declared?.[2]
+        ?? (declared?.[3] && new RegExp(`^const ${declared[3]} = '([^']+)'`, 'm').exec(source)?.[1])
     const file = name ? join(SRC, `i18n/locales/en/${name}.json`) : null
     return new Set(file && existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf-8'))) : [])
 }

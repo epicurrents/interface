@@ -22,6 +22,17 @@ export const RADIOLOGY_RETURN_MESSAGE = 'epicurrents:radiology:return'
 export const RADIOLOGY_HIGHLIGHT_MESSAGE = 'epicurrents:radiology:highlight'
 /** Type of the message posted into a framed viewer page to take back the last highlight: `{ type: <this> }`. */
 export const RADIOLOGY_CLEAR_MESSAGE = 'epicurrents:radiology:clear'
+/**
+ * Type of the message a framed viewer page posts to its parent window, once it has loaded, when its study places
+ * contacts: `{ type: <this>, count: number }`. A host answering it with `RADIOLOGY_SHOW_CONTACTS_MESSAGE` offers the
+ * toggle for every contact itself, and the page then shows none of its own.
+ */
+export const RADIOLOGY_CONTACTS_MESSAGE = 'epicurrents:radiology:contacts'
+/**
+ * Type of the message posted into a framed viewer page to show every contact its study places, or only the highlighted
+ * ones again: `{ type: <this>, shown: boolean }`.
+ */
+export const RADIOLOGY_SHOW_CONTACTS_MESSAGE = 'epicurrents:radiology:show-contacts'
 
 /**
  * A study the application does not read itself: it holds the address of a page that renders the study, which the
