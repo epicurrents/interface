@@ -54,6 +54,8 @@ import horizontal_align_left from '@material-symbols/svg-400/outlined/horizontal
 import horizontal_align_right from '@material-symbols/svg-400/outlined/horizontal_align_right.svg?raw'
 import info from '@material-symbols/svg-400/outlined/info.svg?raw'
 import ink_highlighter from '@material-symbols/svg-400/outlined/ink_highlighter.svg?raw'
+import keep from '@material-symbols/svg-400/outlined/keep.svg?raw'
+import keep_off from '@material-symbols/svg-400/outlined/keep_off.svg?raw'
 import keyboard_arrow_down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw'
 import keyboard_arrow_up from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw'
 import keyboard_double_arrow_left from '@material-symbols/svg-400/outlined/keyboard_double_arrow_left.svg?raw'
@@ -83,6 +85,7 @@ import schedule from '@material-symbols/svg-400/outlined/schedule.svg?raw'
 import search from '@material-symbols/svg-400/outlined/search.svg?raw'
 import settings from '@material-symbols/svg-400/outlined/settings.svg?raw'
 import skip_previous from '@material-symbols/svg-400/outlined/skip_previous.svg?raw'
+import swap_horiz from '@material-symbols/svg-400/outlined/swap_horiz.svg?raw'
 import text_fields from '@material-symbols/svg-400/outlined/text_fields.svg?raw'
 import tune from '@material-symbols/svg-400/outlined/tune.svg?raw'
 import undo from '@material-symbols/svg-400/outlined/undo.svg?raw'
@@ -136,6 +139,8 @@ export const ICON_SVGS: Record<string, { outlined: string; filled?: string }> = 
     horizontal_align_right:         { outlined: horizontal_align_right },
     info:                           { outlined: info },
     ink_highlighter:                { outlined: ink_highlighter },
+    keep:                           { outlined: keep },
+    keep_off:                       { outlined: keep_off },
     keyboard_arrow_down:            { outlined: keyboard_arrow_down },
     keyboard_arrow_up:              { outlined: keyboard_arrow_up },
     keyboard_double_arrow_left:     { outlined: keyboard_double_arrow_left },
@@ -165,6 +170,7 @@ export const ICON_SVGS: Record<string, { outlined: string; filled?: string }> = 
     search:                         { outlined: search },
     settings:                       { outlined: settings },
     skip_previous:                  { outlined: skip_previous },
+    swap_horiz:                     { outlined: swap_horiz },
     text_fields:                    { outlined: text_fields },
     tune:                           { outlined: tune },
     undo:                           { outlined: undo },
@@ -185,6 +191,7 @@ const FA_TO_MATERIAL: Record<string, string> = {
     'angle-up':                         'keyboard_arrow_up',
     'arrow-down-to-arc':                'format_underlined',
     'arrow-left-to-line':               'horizontal_align_left',
+    'arrow-right-arrow-left':           'swap_horiz',
     'arrow-right-to-line':              'horizontal_align_right',
     'arrow-up-right-from-square':       'open_in_new',
     'arrows-from-dotted-line':          'unfold_more',
@@ -252,6 +259,8 @@ const FA_TO_MATERIAL: Record<string, string> = {
     'search':                           'search',
     'square-question':                  'help',
     'stamp':                            'approval',
+    'thumbtack':                        'keep',
+    'thumbtack-slash':                  'keep_off',
     'trash':                            'delete',
     'triangle-exclamation':             'warning',
     'undo':                             'undo',

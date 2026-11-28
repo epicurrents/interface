@@ -118,10 +118,12 @@ import { useStore } from "vuex"
 import { useAppContext } from "#config"
 import { getModuleProperty, isModuleProperty } from "#config/properties"
 import { isTrendOffered, offeredTrends } from "#app/modules/eeg/config"
+import { montageEditorTarget } from "#app/modules/eeg/userMontages"
 import { T } from "#i18n"
 // Import this synchronously
 import { MenuItem, MenubarItem } from "#types/interface"
 import type { BiosignalResource, EpicurrentsApp } from "@epicurrents/core/types"
+import type { EegResource } from "@epicurrents/eeg-module/types"
 import { EpiCStore } from "#store"
 
 // The subset of a study importer / exporter context the file menu reads. Kept structural so both
@@ -319,6 +321,13 @@ export default defineComponent({
             const resource = APP.activeDataset?.activeResources[0] as BiosignalResource | undefined
             return (resource?.invertedSignals?.size || 0) > 0
         }
+        /** The active recording, when it is an EEG recording. */
+        const activeEegRecording = (): EegResource | null => {
+            const resource = APP.activeDataset?.activeResources[0] as BiosignalResource | undefined
+            return resource?.modality === 'eeg' ? resource as EegResource : null
+        }
+        /** Is an EEG recording open in the biosignal view. */
+        const eegRecordingOpen = () => APP.view.name === 'biosignal' && activeEegRecording() !== null
         const menubarItems = [
             fileMenu,
             ////////////////      EDIT      /////////////////
@@ -352,7 +361,48 @@ export default defineComponent({
                             }
                         ],
                     },
-                ] as MenuItem[],
+                    // ── Montages — visible only while an EEG recording is open, since only EEG has the electrode
+                    // positions the editor builds on. ──────────
+                    {
+                        type: 'header',
+                        label: T('Montages', 'AppMenubar'),
+                        visible: eegRecordingOpen(),
+                        reloadOn: [
+                            ['set-view', 'set-active-resource'],
+                            (item: MenuItem) => {
+                                item.visible = eegRecordingOpen()
+                            }
+                        ],
+                    },
+                    {
+                        icon: 'plus',
+                        id: 'new-montage',
+                        enabled: true,
+                        label: T('New montage…', 'AppMenubar'),
+                        onclick: () => store.dispatch('eeg.set-montage-editor', 'new'),
+                        visible: eegRecordingOpen(),
+                        reloadOn: [
+                            ['set-view', 'set-active-resource'],
+                            (item: MenuItem) => {
+                                item.visible = eegRecordingOpen()
+                            }
+                        ],
+                    },
+                    {
+                        icon: 'pencil',
+                        id: 'edit-montages',
+                        enabled: true,
+                        label: T('Edit montages…', 'AppMenubar'),
+                        onclick: () => store.dispatch('eeg.set-montage-editor', montageEditorTarget(activeEegRecording())),
+                        visible: eegRecordingOpen(),
+                        reloadOn: [
+                            ['set-view', 'set-active-resource'],
+                            (item: MenuItem) => {
+                                item.visible = eegRecordingOpen()
+                            }
+                        ],
+                    },
+                ] as Partial<MenuItem>[],
                 iteration: 0,
                 label: T('Edit', 'AppMenubar'),
                 open: false,

@@ -180,6 +180,31 @@ describe('the in-page window', () => {
         expect(openWhenCalled).toBe(1)
     })
 
+    it('stays open when the owner declines the close button, and closes once the owner allows it', async () => {
+        let allow = false
+        const onClose = vi.fn()
+        await getWindowHost().open(request({ onClose, onCloseRequest: () => allow }))
+        const close = frames()[0].querySelector('.epicurrents-window__close') as HTMLButtonElement
+        close.click()
+        await Promise.resolve()
+        expect(frames()).toHaveLength(1)
+        expect(onClose).not.toHaveBeenCalled()
+        allow = true
+        close.click()
+        await vi.waitFor(() => expect(frames()).toHaveLength(0))
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask the owner when another window replaces it', async () => {
+        const onCloseRequest = vi.fn(() => false)
+        const onClose = vi.fn()
+        await getWindowHost().open(request({ onClose, onCloseRequest }))
+        await getWindowHost().open(request())
+        expect(onCloseRequest).not.toHaveBeenCalled()
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(frames()).toHaveLength(1)
+    })
+
     it('opens over a shadow root the content belongs to, with the styles put there', async () => {
         const host = document.createElement('div')
         document.body.append(host)
@@ -295,6 +320,23 @@ describe('the Picture-in-Picture window', () => {
         handle.close()
         expect(windows[1].close).toHaveBeenCalled()
         expect(second).not.toHaveBeenCalled()
+    })
+})
+
+describe('a Picture-in-Picture window the owner keeps', () => {
+    it('moves its content into the page when the user closes it, without remembering a choice', async () => {
+        const { windows } = fakePictureInPicture()
+        const onClose = vi.fn()
+        const onMoveTo = vi.fn()
+        await getWindowHost().open(request({
+            name: 'tools', onClose, onCloseRequest: () => false, onMoveTo, pictureInPicture: true,
+        }))
+        windows[0].dispatchEvent(new Event('pagehide'))
+        await vi.waitFor(() => expect(onMoveTo).toHaveBeenCalledTimes(1))
+        expect((onMoveTo.mock.calls[0][0] as { mode: string }).mode).toBe('inline')
+        expect(frames()).toHaveLength(1)
+        expect(onClose).not.toHaveBeenCalled()
+        expect(localStorage.getItem('epicurrents.window-mode.tools')).toBeNull()
     })
 })
 

@@ -27,6 +27,14 @@ import { getWindowHost, type WindowHandle } from './windowHost'
 export default defineComponent({
     name: 'DetachedWindow',
     props: {
+        /**
+         * Asked when the user closes the window; returning false keeps it open, as for content that asks about
+         * changes that are not saved first. A Picture-in-Picture window is moved into the page instead.
+         */
+        beforeClose: {
+            type: Function as PropType<() => boolean>,
+            default: null,
+        },
         /** Accessible name of the close button of an in-page window. */
         closeLabel: {
             type: String,
@@ -218,6 +226,7 @@ export default defineComponent({
                     top: this.top,
                     width: this.width,
                     onClose: this.release,
+                    onCloseRequest: () => this.beforeClose?.() ?? true,
                     onMoveTo: this.switched,
                     onMove: (left, top) => {
                         this.$emit('update:left', left)

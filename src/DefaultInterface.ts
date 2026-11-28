@@ -10,6 +10,7 @@ import { createApp, App, ComponentPublicInstance } from "vue"
 import { I18n } from "vue-i18n"
 import { init as initI18n, availableLocales } from "#i18n"
 import AppStore, { InterfaceStoreManager, ResourceModuleContext } from "#store"
+import { loadUserMontages } from "#store/userMontages"
 
 // WebAwesome
 import { waDirective } from '#util'
@@ -18,6 +19,7 @@ import '@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js'
 import '@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js'
 import '@awesome.me/webawesome/dist/components/button/button.js'
 import '@awesome.me/webawesome/dist/components/callout/callout.js'
+import '@awesome.me/webawesome/dist/components/checkbox/checkbox.js'
 import '@awesome.me/webawesome/dist/components/color-picker/color-picker.js'
 import '@awesome.me/webawesome/dist/components/details/details.js'
 import '@awesome.me/webawesome/dist/components/dialog/dialog.js'
@@ -30,6 +32,8 @@ import '@awesome.me/webawesome/dist/components/input/input.js'
 import '@awesome.me/webawesome/dist/components/option/option.js'
 import '@awesome.me/webawesome/dist/components/popup/popup.js'
 import '@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js'
+import '@awesome.me/webawesome/dist/components/radio/radio.js'
+import '@awesome.me/webawesome/dist/components/radio-group/radio-group.js'
 import '@awesome.me/webawesome/dist/components/scroller/scroller.js'
 import '@awesome.me/webawesome/dist/components/select/select.js'
 import '@awesome.me/webawesome/dist/components/spinner/spinner.js'
@@ -346,6 +350,11 @@ export const DefaultInterface: DefaultInterfaceModuleConstructor
         // before it lands would be set up against the previous machine's montage and layout.
         // Resolves immediately when no `app.userSettingsBackend` is configured.
         await this.store?.loadUserSettings()
+        // The user's own montages are not awaited: a recording waits for them itself before it chooses its default
+        // montage, and the settings view lists them once they are in.
+        loadUserMontages().catch((error: unknown) => {
+            Log.warn(`The user's montages could not be loaded: ${error}.`, SCOPE)
+        })
         Log.debug(`All interface modules loaded.`, SCOPE)
         this.isReady = true
         for (const waiter of this.readyWaiters) {

@@ -10,11 +10,13 @@ import locApp from "./en/App.json"
 import locBiosignalAnnotationSidebar from "./en/BiosignalAnnotationSidebar.json"
 import locDatasetDialog from "./en/DatasetDialog.json"
 import locDefaultFooter from "./en/DefaultFooter.json"
+import locEegContextMenu from "./en/EegContextMenu.json"
 import locEegControls from "./en/EegControls.json"
 import locEegFooter from "./en/EegFooter.json"
 import locEegViewer from "./en/EegViewer.json"
 import locExamineTool from "./en/ExamineTool.json"
 import locFindingPicker from "./en/FindingPicker.json"
+import locMontageEditor from "./en/MontageEditor.json"
 import locNavigatorEntry from "./en/NavigatorEntry.json"
 import locNavigatorItem from "./en/NavigatorItem.json"
 import locRadiologyPane from "./en/RadiologyPane.json"
@@ -32,11 +34,13 @@ const messagesEN = {
         BiosignalAnnotationSidebar: locBiosignalAnnotationSidebar,
         DatasetDialog: locDatasetDialog,
         DefaultFooter: locDefaultFooter,
+        EegContextMenu: locEegContextMenu,
         EegControls: locEegControls,
         EegFooter: locEegFooter,
         EegViewer: locEegViewer,
         ExamineTool: locExamineTool,
         FindingPicker: locFindingPicker,
+        MontageEditor: locMontageEditor,
         NavigatorEntry: locNavigatorEntry,
         NavigatorItem: locNavigatorItem,
         RadiologyPane: locRadiologyPane,

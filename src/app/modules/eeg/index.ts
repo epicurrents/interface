@@ -39,6 +39,7 @@ enum EegActionTypes {
     SET_CURSOR_TOOL = 'eeg.set-cursor-tool',
     SET_HIGHPASS_FILTER = 'eeg.set-highpass-filter',
     SET_LOWPASS_FILTER = 'eeg.set-lowpass-filter',
+    SET_MONTAGE_EDITOR = 'eeg.set-montage-editor',
     SET_NOTCH_FILTER = 'eeg.set-notch-filter',
     SET_OPEN_SIDEBAR = 'eeg.set-open-sidebar',
     SET_REPORT_OPEN = 'eeg.set-report-open',
@@ -59,6 +60,7 @@ enum EegActionTypes {
 export const properties: ModulePropertyRegistry = {
     'annotation-stamp': { field: 'annotationStamp', type: 'String?' },
     'cursor-tool': { field: 'cursorToolActive', type: 'String?' },
+    'montage-editor': { field: 'montageEditor', type: 'String?' },
     'open-sidebar': { field: 'openSidebar', type: 'String?' },
     'report-open': { field: 'isReportOpen', type: 'Boolean' },
     'selected-trend': { field: 'selectedTrend', type: 'String' },
@@ -80,6 +82,9 @@ export const actions = {
     },
     [EegActionTypes.SET_LOWPASS_FILTER] (_injectee: ActionContext<State, State>, payload: number | null) {
         runtime.setPropertyValue('lowpass-filter', payload)
+    },
+    [EegActionTypes.SET_MONTAGE_EDITOR] (_injectee: ActionContext<State, State>, payload: string | null) {
+        runtime.setPropertyValue('montage-editor', payload)
     },
     [EegActionTypes.SET_NOTCH_FILTER] (_injectee: ActionContext<State, State>, payload: number | null) {
         runtime.setPropertyValue('notch-filter', payload)
@@ -153,6 +158,7 @@ export const runtime = {
     },
     isReportOpen: false,
     leadFieldProvider: null as LeadFieldProvider | null,
+    montageEditor: null as string | null,
     openSidebar: null as string | null,
     selectedTrend: settings.trends.defaultType,
     trendVisible: false,
@@ -396,6 +402,11 @@ export const runtime = {
     /** Host-injected source of pre-computed lead fields, null when the host supplied none (in
      *  which case the source-localisation tool reports itself unavailable). */
     leadFieldProvider: LeadFieldProvider | null
+    /**
+     * What the montage editor is open on: `new` for a new montage, `list` for the list of the user's montages, the name
+     * of a user montage to edit it, or null while the editor is closed.
+     */
+    montageEditor: string | null
     /** Name of the sidebar that is currently open, null if no sidebar is open. */
     openSidebar: string | null
     /** Identifier of the currently selected trend type (e.g. `'aeeg'`). Single-selection — the

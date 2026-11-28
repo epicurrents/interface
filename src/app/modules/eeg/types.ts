@@ -230,6 +230,8 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
         montage3: HotkeyProperties
         /** Hotkey to activate the fourth default montage. */
         montage4: HotkeyProperties
+        /** Hotkey to switch to the montage that was active before the current one. */
+        montageRotate: HotkeyProperties
         /** Hotkey to toggle default notch filter. */
         notch: HotkeyProperties
         /** Hotkey to copy the annotation last saved to the selections, or to the cursor with none selected. */
@@ -238,6 +240,16 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
         report: HotkeyProperties
         /** Hotkey to open the topogram tool window (if MNE is loaded). */
         topogram: HotkeyProperties
+        /** Hotkeys to activate the user's pinned montages, in the order they were pinned. */
+        userMontage1: HotkeyProperties
+        userMontage2: HotkeyProperties
+        userMontage3: HotkeyProperties
+        userMontage4: HotkeyProperties
+        userMontage5: HotkeyProperties
+        userMontage6: HotkeyProperties
+        userMontage7: HotkeyProperties
+        userMontage8: HotkeyProperties
+        userMontage9: HotkeyProperties
     }
     navigator: {
         annotationColor: SettingsColor

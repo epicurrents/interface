@@ -100,6 +100,7 @@ const SETUP: Required<ApplicationInterfaceConfig> = mergeConfig(
         isProduction: false,
         locale: 'en',
         logThreshold: 'WARN',
+        userMontagesBackend: '',
         userSettingsBackend: '',
         modules: {
             eeg: {
@@ -306,8 +307,9 @@ export const createEpicurrentsApp = async (
         'app.logThreshold': SETUP.logThreshold,
         'app.maxLoadCacheSize': SETUP.signalCacheMaxSize*MB_BYTES,
         'app.useMemoryManager': USE_SAB,
-        // Applied pre-launch because the interface reads it while loading modules, before the host
-        // regains control and could set it itself.
+        // Applied pre-launch because the interface reads them while loading modules, before the host
+        // regains control and could set them itself.
+        'app.userMontagesBackend': SETUP.userMontagesBackend || '',
         'app.userSettingsBackend': SETUP.userSettingsBackend || '',
     })
     // The interface module map is populated by the consumer's registrar through

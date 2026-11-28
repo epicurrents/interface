@@ -32,8 +32,11 @@ export interface ControlElement {
     id: string
     /** User-facing label. */
     label: string | string[]
-    /** One of valid control types. */
-    type: 'button' | 'dropdown' | 'on-off' | 'up-down'
+    /**
+     * One of valid control types. A `dropdown` selects a value from its options; a `menu` lists items that may open
+     * submenus or run an action, and shows the label of the item matching its value.
+     */
+    type: 'button' | 'dropdown' | 'menu' | 'on-off' | 'up-down'
     /** Version number to increase to force reloading the component. */
     version: number
     // Optional properties
@@ -100,6 +103,8 @@ export interface DropdownItem
     active?: boolean
     icon?: string
     suffix?: string
+    /** Items of a submenu this item opens in a `menu` control; such an item has no action of its own. */
+    items?: DropdownItem[]
     /** Option value, if not same as id. */
     value?: string | number | null
 }

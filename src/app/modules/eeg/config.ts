@@ -17,6 +17,8 @@ import { TREND_REGISTRY } from './trends'
 import { type EegInterfaceSettings } from './types'
 import type { InterfaceModuleSchema, InterfaceSettingsDropdownOption } from '#types/config'
 import { getInputForSetting, getSettingForInput } from '#config'
+import { T } from '#i18n'
+import { getUserMontages } from '#store/userMontages'
 
 /**
  * Shape of the module-side EEG settings as far as the montage-option resolver needs it.
@@ -42,6 +44,8 @@ type ModuleMontageSettings = {
  * that `EegViewer` matches `eeg.defaultMontage` against — and never by list position. The set of
  * extra montages a deployment ships changes between releases, and a stored preference has to keep
  * pointing at the same montage when it does.
+ *
+ * The user's own montages follow the shipped ones, by their whole `user:<id>` name.
  *
  * Setup-scoped montages are only offered for setups the deployment actually loads, and a montage
  * name is listed once even when several setups define it (the regex match is name-only, so a second
@@ -88,6 +92,10 @@ const montageOptions = (): InterfaceSettingsDropdownOption[] => {
                 add(montage.name, montage.label || montage.name)
             }
         }
+    }
+    // The user's own montages are matched by their whole name, which no shipped montage shares.
+    for (const montage of getUserMontages()) {
+        add(montage.template.name, `${montage.template.label} (${T('your montage', 'EegSettings')})`)
     }
     // The settings view can render before any module has published its montages; offering the
     // as-recorded montage alone is better than an empty dropdown that silently discards the
@@ -834,6 +842,11 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             key: '4',
             modKey: false,
         },
+        montageRotate: {
+            code: 'Digit0',
+            key: '0',
+            modKey: false,
+        },
         notch: {
             code: 'KeyN',
             key: 'n',
@@ -854,6 +867,61 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             code: 'KeyT',
             key: 't',
             modKey: false,
+        },
+        // Shift is a reserved key, which is never held as a modifier key, so `shift` is what requires it here.
+        userMontage1: {
+            code: 'Digit1',
+            key: '1',
+            modKey: false,
+            shift: true,
+        },
+        userMontage2: {
+            code: 'Digit2',
+            key: '2',
+            modKey: false,
+            shift: true,
+        },
+        userMontage3: {
+            code: 'Digit3',
+            key: '3',
+            modKey: false,
+            shift: true,
+        },
+        userMontage4: {
+            code: 'Digit4',
+            key: '4',
+            modKey: false,
+            shift: true,
+        },
+        userMontage5: {
+            code: 'Digit5',
+            key: '5',
+            modKey: false,
+            shift: true,
+        },
+        userMontage6: {
+            code: 'Digit6',
+            key: '6',
+            modKey: false,
+            shift: true,
+        },
+        userMontage7: {
+            code: 'Digit7',
+            key: '7',
+            modKey: false,
+            shift: true,
+        },
+        userMontage8: {
+            code: 'Digit8',
+            key: '8',
+            modKey: false,
+            shift: true,
+        },
+        userMontage9: {
+            code: 'Digit9',
+            key: '9',
+            modKey: false,
+            shift: true,
         },
     },
     isoelLine: {

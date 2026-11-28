@@ -131,6 +131,7 @@
                             ></viewer-overlay>
                             <context-menu v-if="contextMenu"
                                 :context="contextMenu"
+                                :homologueOf="getHomologousElectrode"
                                 :selectionBound="selectionBound"
                                 v-on:action="handleContextMenuAction"
                                 v-on:close="closeContextMenu"
@@ -227,6 +228,31 @@
                                     :manager="reportSchemaManager"
                                     :tab="reportWindow.tab"
                                 />
+                            </detached-window>
+                            <detached-window v-if="overlay && montageEditorWindow.target !== null"
+                                :before-close="montageEditorMayClose"
+                                :close-label="$t('Close')"
+                                :context-class="windowContextClass"
+                                :detach-label="$t('Open in a separate window')"
+                                :height="montageEditorWindow.height"
+                                :left="montageEditorWindow.left"
+                                name="eeg-montage-editor"
+                                :open="true"
+                                resizable
+                                :return-label="$t('Return to the page')"
+                                :title="$t('Montage editor')"
+                                :top="montageEditorWindow.top"
+                                :width="montageEditorWindow.width"
+                                v-on:close="closeMontageEditor"
+                                v-on:update:height="montageEditorWindow.height = $event"
+                                v-on:update:left="montageEditorWindow.left = $event"
+                                v-on:update:top="montageEditorWindow.top = $event"
+                                v-on:update:width="montageEditorWindow.width = $event"
+                            >
+                                <montage-editor ref="montageEditor" :key="`montage-editor-${montageEditorWindow.nr}`"
+                                    :target="montageEditorWindow.target"
+                                    v-on:close="closeMontageEditor"
+                                ></montage-editor>
                             </detached-window>
                             <div v-if="(!montageSetupDone || !dataSetupDone) && RESOURCE.state !== 'error'"
                                 class="setup"
@@ -333,7 +359,7 @@ import { useBiosignalNavigation } from '#app/views/biosignal/useBiosignalNavigat
 import { TREND_REGISTRY } from '../trends'
 import { useBiosignalPointer } from '#app/views/biosignal/useBiosignalPointer'
 import type { ContextMenuContext } from '#types/interface'
-import { EegEvent, HED_STANDARD, loadHedScoreIndex } from '@epicurrents/eeg-module'
+import { EegEvent, getHomologousElectrode, HED_STANDARD, loadHedScoreIndex } from '@epicurrents/eeg-module'
 import type { PlotSelection } from '#app/views/biosignal/types'
 import { registerCodeGrouper } from '#app/views/biosignal/eventGroups'
 import type { HedScoreTermIndex } from '@epicurrents/eeg-module/types'
@@ -352,6 +378,7 @@ import {
     relocatedFindingCode,
 } from '../findingProperties'
 import { runtime } from '#app/modules/eeg'
+import { getPreviousMontage, pinnedMontageSlots, syncUserMontages, watchRecordingMontages } from '../userMontages'
 import CANONICAL_ELECTRODES from '../canonical-electrodes.json'
 import { frequencyMeasurementWithin } from '#app/views/biosignal/measurements'
 
@@ -379,6 +406,7 @@ import AnnotationLabels from '#app/views/biosignal/overlays/AnnotationLabels.vue
 import AnnotationEditor from '#app/views/biosignal/overlays/AnnotationEditor.vue'
 import AnnotationSidebar from '#app/views/biosignal/sidebars/AnnotationSidebar.vue'
 import MontageGroupsSidebar from '#app/views/biosignal/sidebars/MontageGroupsSidebar.vue'
+import MontageEditor from '../montageEditor/MontageEditor.vue'
 import CascadeAnnotations from '#app/views/biosignal/overlays/CascadeAnnotations.vue'
 import CascadeOverlay from '#app/views/biosignal/overlays/CascadeOverlay.vue'
 import CascadeSelections from '#app/views/biosignal/overlays/CascadeSelections.vue'
@@ -448,6 +476,7 @@ export default defineComponent({
         EegPlot,
         EegTrend,
         FindingPicker,
+        MontageEditor,
         MontageGroupsSidebar,
         PlotYAxis,
         SplitPanelView,
@@ -533,6 +562,17 @@ export default defineComponent({
         const plotSelections = reactive([] as PlotSelection[])
         const recordingReady = ref(false)
         const reportSchemaManager = new SchemaManager()
+        const montageEditorWindow = reactive({
+            height: Math.min(window.innerHeight*0.8, 640),
+            left: Math.max(0, window.innerWidth/2 - 480),
+            /** Changed each time the editor opens, so that it starts afresh. */
+            nr: 0,
+            /** What the editor is open on, null while it is closed; see the `montage-editor` module property. */
+            target: null as string | null,
+            top: window.innerHeight*0.08,
+            width: Math.min(window.innerWidth*0.9, 960),
+        })
+        const montageEditor = ref(null as InstanceType<typeof MontageEditor> | null)
         const reportWindow = reactive({
             category: null as string | null,
             height: window.innerHeight*0.85,
@@ -579,6 +619,7 @@ export default defineComponent({
         const unsubscribeEpochRequest = ref(null as (() => void) | null)
         // Unsubscribe from interface-scoped step-epoch commands on the event bus.
         const unsubscribeStepEpoch = ref(null as (() => void) | null)
+        const unsubscribeUserMontages = ref(null as (() => void) | null)
         // ── Composable setup ─────────────────────────────────────────────────
         const eegCtx = useEegContext(store, 'EegViewer')
         const layout = useBiosignalLayout(
@@ -670,8 +711,12 @@ export default defineComponent({
 
         const keyboard = useBiosignalKeyboard(
             [
+                // The user montage slots are listed before the core montages, since they take the same keys with
+                // Shift held and the first match wins.
+                'userMontage1', 'userMontage2', 'userMontage3', 'userMontage4', 'userMontage5', 'userMontage6',
+                'userMontage7', 'userMontage8', 'userMontage9',
                 'annotation', 'examine', 'fft', 'inspect', 'montage1', 'montage2', 'montage3',
-                'montage4', 'notch', 'repeat', 'report', 'topogram',
+                'montage4', 'montageRotate', 'notch', 'repeat', 'report', 'topogram',
             ],
             eegCtx.SETTINGS,
             () => (store.state as any).INTERFACE.app.reservedKeys,
@@ -769,6 +814,8 @@ export default defineComponent({
             panel,
             plot,
             extraMontagesPending,
+            montageEditor,
+            montageEditorWindow,
             montageSetupDone,
             setupMessage,
             sidebar,
@@ -784,8 +831,10 @@ export default defineComponent({
             unsubscribeSettings,
             unsubscribeEpochRequest,
             unsubscribeStepEpoch,
+            unsubscribeUserMontages,
             unsubscribeActions,
             // Imported methods
+            getHomologousElectrode,
             settingsColorToRgba,
             resolvePlotUpdate,
             // Scope properties
@@ -1084,8 +1133,14 @@ export default defineComponent({
                 return
             }
             // A recording whose setup has a presentation of its own may open on another montage than the setting's.
-            const defRgx = new RegExp(`:${presentedMontage(this.SETTINGS, this.RESOURCE.setup?.name)}$`)
-            const userDefault = this.RESOURCE.montages.find(m => m.name.match(defRgx))
+            // A shipped montage is named `<setup>:<name>` and matched by its name; one of the user's is matched whole.
+            const presented = presentedMontage(this.SETTINGS, this.RESOURCE.setup?.name)
+            const defRgx = new RegExp(`:${presented}$`)
+            const userDefault = this.RESOURCE.montages.find(m => m.name === presented)
+                             || this.RESOURCE.montages.find(m => m.name.match(defRgx))
+            if (!userDefault && presented.startsWith('user:')) {
+                Log.warn(`The default montage is not available on this recording; the first montage is shown.`, this.$options.name!)
+            }
             this.RESOURCE.setActiveMontage(userDefault ? userDefault.name : 0)
         },
         /**
@@ -1279,6 +1334,10 @@ export default defineComponent({
         /** Forget the context menu once it has closed itself, as it does on a click elsewhere. */
         closeContextMenu () {
             this.contextMenu = null
+        },
+        /** Mark the montage editor closed, however it closed. */
+        closeMontageEditor () {
+            this.$store.dispatch('eeg.set-montage-editor', null)
         },
         closeReportWindow () {
             console.log('Closing report window')
@@ -1728,6 +1787,15 @@ export default defineComponent({
                         this.hotkeyEvents.montage2 = false
                         this.hotkeyEvents.montage3 = false
                         this.hotkeyEvents.montage4 = false
+                        this.hotkeyEvents.montageRotate = false
+                        for (let slot = 1; slot <= 9; slot++) {
+                            this.hotkeyEvents[`userMontage${slot}`] = false
+                        }
+                    } else if (this.selectPinnedMontage(event)) {
+                        // Shift and a number select one of the user's pinned montages.
+                    } else if (this.isHotkeyMatch('montageRotate', event)) {
+                        this.rotateMontage()
+                        this.hotkeyEvents.montageRotate = false
                     // If no modifying hotkey is active, treat this as a default montage selection.
                     } else if (this.isHotkeyMatch('montage1', event)) {
                         this.$store.dispatch('eeg.set-active-montage', this.RESOURCE.montages[0].name)
@@ -1936,6 +2004,9 @@ export default defineComponent({
                                 )
                             }
                         }
+                        // The user's own montages come last, and before the default is chosen, since the default
+                        // may be one of them.
+                        await syncUserMontages(this.RESOURCE, () => channelLayoutFromSettings(this.SETTINGS))
                     } finally {
                         this.extraMontagesPending = false
                     }
@@ -1996,6 +2067,13 @@ export default defineComponent({
             this.removeAllDragElements(keepActiveDrag)
             this.removeAllHighlights()
         },
+        /** Switch to the montage that was active before the current one, if the recording still has it. */
+        rotateMontage () {
+            const previous = getPreviousMontage(this.RESOURCE)
+            if (previous !== undefined) {
+                this.$store.dispatch('eeg.set-active-montage', previous)
+            }
+        },
         /**
          * Save the editor's changes, keep them as the annotation the repeat key copies, and start stamping copies or
          * apply the finding to the rest of its group when the reader asked for it.
@@ -2016,6 +2094,25 @@ export default defineComponent({
         },
         selectDrawerTab (value: string) {
             this.sidebarTab = value
+        },
+        /**
+         * Select the pinned montage whose slot hotkey the event released, if it did.
+         * @param event - The keyup event.
+         * @returns True if the event was a slot hotkey, whether or not the slot holds a montage.
+         */
+        selectPinnedMontage (event: KeyboardEvent) {
+            for (let slot = 1; slot <= 9; slot++) {
+                const hotkey = `userMontage${slot}`
+                if (this.isHotkeyMatch(hotkey, event)) {
+                    this.hotkeyEvents[hotkey] = false
+                    const montage = pinnedMontageSlots(this.RESOURCE)[slot - 1]
+                    if (montage) {
+                        this.$store.dispatch('eeg.set-active-montage', montage.name)
+                    }
+                    return true
+                }
+            }
+            return false
         },
         /** Where the selections go as annotations: one per span, over the channels of every selection with it. */
         selectionTargets (): CopyTarget[] {
@@ -2182,6 +2279,18 @@ export default defineComponent({
             this.$nextTick(() => {
                 this.contextMenu = menu
             })
+        },
+        /** Follow what the module reports the montage editor open on. */
+        montageEditorChanged () {
+            const target = this.getFieldValue(`${this.SCOPE}.montage-editor`) as string | null
+            if (target !== null && target !== this.montageEditorWindow.target) {
+                this.montageEditorWindow.nr++
+            }
+            this.montageEditorWindow.target = target
+        },
+        /** Can the montage editor's window close; the editor asks about changes that are not saved first. */
+        montageEditorMayClose () {
+            return this.montageEditor?.mayClose() ?? true
         },
         /** Follow which sidebar the module reports as open. */
         openSidebarChanged () {
@@ -2354,8 +2463,15 @@ export default defineComponent({
             if (!this.RESOURCE.isActive) {
                 // Remove all event listeners before the resource becomes null.
                 this.RESOURCE.removeAllEventListeners(this.ID)
+                this.unsubscribeUserMontages?.()
+                this.unsubscribeUserMontages = null
             }
         }, this.ID, 'before')
+        // The user's montages follow the stored ones while the recording is shown; it is brought up to date again when
+        // it is next shown, since montage setup runs again then.
+        this.unsubscribeUserMontages = watchRecordingMontages(
+            this.RESOURCE, this.ID, () => channelLayoutFromSettings(this.SETTINGS)
+        )
         this.RESOURCE.onPropertyChange('montages', this.montagesChanged, this.ID)
         this.RESOURCE.onPropertyChange('montagesReady', this.montagesChanged, this.ID)
         this.RESOURCE.onPropertyChange('signalCacheStatus', this.signalCacheChanged, this.ID)
@@ -2429,6 +2545,7 @@ export default defineComponent({
         this.addPropertyChangeHandler(`${this.SCOPE}.cursor-tool`, this.cursorToolChanged)
         this.addPropertyChangeHandler(`${this.SCOPE}.open-sidebar`, this.openSidebarChanged)
         this.addPropertyChangeHandler(`${this.SCOPE}.report-open`, this.reportOpenChanged)
+        this.addPropertyChangeHandler(`${this.SCOPE}.montage-editor`, this.montageEditorChanged)
         this.addPropertyChangeHandler(`${this.SCOPE}.trend-visible`, this.trendVisibleChanged)
         // Restore trend-strip visibility for this resource. If the user has previously
         // visited this resource, honour their last explicit choice (hide stays hidden
@@ -2487,6 +2604,10 @@ export default defineComponent({
         window.removeEventListener('keyup', this.handleKeyup, false)
         window.removeEventListener('keydown', this.handleCtrlDown, false)
         window.removeEventListener('blur', this.releaseCtrl, false)
+        // The montage editor belongs to this view too; leaving it marked open would keep it from opening again.
+        if (this.montageEditorWindow.target !== null) {
+            this.$store.dispatch('eeg.set-montage-editor', null)
+        }
         // The annotate tool belongs to this view, and leaves with it.
         if (this.activeCursorTool === 'annotate') {
             this.$store.dispatch('eeg.set-cursor-tool', null)
@@ -2500,6 +2621,7 @@ export default defineComponent({
         this.unsubscribeSettings?.()
         this.unsubscribeEpochRequest?.()
         this.unsubscribeStepEpoch?.()
+        this.unsubscribeUserMontages?.()
         // Cancel possible waiting animation frame
         if (this.nextAnimationFrame) {
             cancelAnimationFrame(this.nextAnimationFrame)

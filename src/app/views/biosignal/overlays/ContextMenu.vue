@@ -108,6 +108,14 @@ export default defineComponent({
             type: Object as PropType<ContextMenuContext>,
             required: true,
         },
+        /**
+         * The homologous electrode of the other hemisphere, which the menu offers to leave out of an average reference
+         * together with the electrode the reader leaves out; a viewer without such a pairing leaves it at the default.
+         */
+        homologueOf: {
+            type: Function as PropType<(electrode: string) => string | null>,
+            default: () => null,
+        },
         selectionBound: {
             type: Object as PropType<SignalSelectionLimit | null>,
             default: null,
@@ -160,6 +168,50 @@ export default defineComponent({
                 timestamp: this.context.timestamp,
             }
         },
+        /**
+         * Entries that leave the electrode of the channel the menu is on out of the active montage's common average for
+         * as long as the recording is open, or put it back; none when the montage has no average reference.
+         */
+        averageReferenceItems (): ItemProps[] {
+            const montage = this.RESOURCE?.activeMontage
+            const active = (this.context.channel as { active?: unknown } | null)?.active
+            const electrode = typeof active === 'number'
+                            ? montage?.setup.channels.find(c => c.index === active)?.name
+                            : undefined
+            if (!montage || !electrode) {
+                return []
+            }
+            if (montage.averageExclusions.includes(electrode)) {
+                return [{
+                    action: 'include-in-average',
+                    label: this.$t('Put {electrode} back in the average reference', { electrode }),
+                    type: 'item',
+                    value: electrode,
+                }]
+            }
+            if (!montage.averageElectrodes.includes(electrode)) {
+                return []
+            }
+            const items = [{
+                action: 'exclude-from-average',
+                label: this.$t('Leave {electrode} out of the average reference', { electrode }),
+                type: 'item',
+                value: electrode,
+            }] as ItemProps[]
+            // Leaving out one side only makes the average lean to the other, so the pair is offered first.
+            const homologue = this.homologueOf(electrode)
+            if (homologue && montage.averageElectrodes.includes(homologue)) {
+                items.unshift({
+                    action: 'exclude-from-average',
+                    label: this.$t('Leave {electrode} and {homologue} out of the average reference', {
+                        electrode, homologue,
+                    }),
+                    type: 'item',
+                    value: `${electrode},${homologue}`,
+                })
+            }
+            return items
+        },
         /** The actions hosts registered on the application. */
         hostActions (): Map<string, ContextMenuAction> {
             const app = window.__EPICURRENTS__?.APP as EpicurrentsApp | null
@@ -210,6 +262,14 @@ export default defineComponent({
                         text: this.annotationText,
                     }
                 )
+            } else if (action === 'exclude-from-average' || action === 'include-in-average') {
+                const montage = this.RESOURCE?.activeMontage
+                const electrodes = String(value).split(',')
+                const exclusions = action === 'exclude-from-average'
+                                 ? [...(montage?.averageExclusions || []), ...electrodes]
+                                 : (montage?.averageExclusions || []).filter(e => !electrodes.includes(e))
+                this.$emit('close')
+                montage?.setAverageExclusions(exclusions)
             } else if (action === 'set-annotation-class') {
                 this.annotationClass = value as number
             } else if (action === 'set-annotation-text') {
@@ -271,6 +331,10 @@ export default defineComponent({
                     rotate: '90deg',
                     type: 'item',
                 })
+                const averageItems = this.averageReferenceItems()
+                if (averageItems.length) {
+                    plotOptions.push({ label: '', type: 'divider' }, ...averageItems)
+                }
                 plotOptions.push({
                     label:  '',
                     type: 'divider',

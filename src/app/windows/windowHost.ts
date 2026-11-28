@@ -120,6 +120,12 @@ export interface WindowRequest {
      */
     onClose: () => void | Promise<void>
     /**
+     * Asked when the user closes the window, before anything is removed; returning false keeps it open, as for
+     * content that asks about changes that are not saved first. A Picture-in-Picture window the user closes goes away
+     * regardless, so its content moves into an in-page window instead. Without it, the window always closes.
+     */
+    onCloseRequest?: () => boolean
+    /**
      * Called when the user has moved an in-page window.
      * @param left - New distance from the left edge of the viewport.
      * @param top - New distance from the top edge of the viewport.
@@ -141,7 +147,7 @@ export interface WindowRequest {
 }
 
 /** The contract version this module implements. */
-export const WINDOW_HOST_VERSION = 3
+export const WINDOW_HOST_VERSION = 4
 
 /** Pixels of an in-page window's title bar that dragging always leaves inside the viewport. */
 const KEEP_VISIBLE = 48
@@ -310,8 +316,11 @@ interface OpenedWindow {
     handle: WindowHandle
 }
 
-/** Switches the open window to the other mode, from one of its buttons. */
-type ModeSwitch = (mode: WindowMode) => Promise<void>
+/**
+ * Switches the open window to the other mode, from one of its buttons or to keep a closing Picture-in-Picture window's
+ * content; only a switch the user chose is remembered.
+ */
+type ModeSwitch = (mode: WindowMode, remember?: boolean) => Promise<void>
 
 /** The bookkeeping of an open window, kept by the host. */
 interface OpenWindow {
@@ -824,6 +833,13 @@ class DocumentWindowHost implements WindowHost {
             if (this._current !== entry) {
                 return
             }
+            if (request.onCloseRequest?.() === false) {
+                // A Picture-in-Picture window is closing whatever is answered, so the content is kept in the page.
+                if (entry.handle?.mode === 'picture-in-picture') {
+                    await switchMode('inline', false)
+                }
+                return
+            }
             this._current = null
             try {
                 await request.onClose()
@@ -831,7 +847,7 @@ class DocumentWindowHost implements WindowHost {
                 entry.dispose()
             }
         }
-        const switchMode: ModeSwitch = async (mode) => {
+        const switchMode: ModeSwitch = async (mode, remember = true) => {
             if (this._current !== entry || entry.handle?.mode === mode) {
                 return
             }
@@ -862,7 +878,9 @@ class DocumentWindowHost implements WindowHost {
             } finally {
                 replaced()
             }
-            rememberMode(mode, request.name)
+            if (remember) {
+                rememberMode(mode, request.name)
+            }
         }
         const api = request.pictureInPicture && preferredMode(request.name) === 'picture-in-picture'
             ? pictureInPictureApi()

@@ -19,6 +19,14 @@ import { T } from "#i18n"
 //import { useStore } from "vuex"
 import { BiosignalMontage } from "@epicurrents/core/types"
 import { DropdownGroup, DropdownItem, ControlElement } from "#types/interface"
+import { onUserMontagesChange } from "#store/userMontages"
+import {
+    DRAFT_MONTAGE,
+    getPreviousMontage,
+    isSessionMontage,
+    isUserMontage,
+    pinnedMontageSlots,
+} from "../userMontages"
 import ControlsBar from "#app/controls/ControlsBar.vue"
 import {
     presentedFilterValues,
@@ -54,12 +62,24 @@ export default defineComponent({
             {
                 id: 'active-montage',
                 groups: [] as DropdownGroup[],
+                joinRight: true,
                 label: T('Montage', 'EegControls'),
                 options: [] as DropdownItem[],
                 reloadOn: ['resource:activeMontage', 'resource:montages'],
-                type: 'dropdown',
+                type: 'menu',
                 version: 0,
                 width: '11rem',
+            },
+            {
+                id: 'montage-rotate',
+                enabled: false,
+                iconName: 'arrow-right-arrow-left',
+                joinLeft: true,
+                label: T('Switch back to the previous montage', 'EegControls'),
+                onclick: ['eeg.set-active-montage', null],
+                reloadOn: ['resource:activeMontage', 'resource:montages'],
+                type: 'button',
+                version: 0,
             },
             ////////////////      SENSITIVITY    //////////////////
             {
@@ -196,6 +216,7 @@ export default defineComponent({
         ] as ControlElement[])
         // Unsubscribe from store mutations
         const unsubscribe = ref(null as (() => void) | null)
+        const unsubscribeUserMontages = ref(null as (() => void) | null)
         return {
             controlsLeft,
             controlsRight,
@@ -203,6 +224,7 @@ export default defineComponent({
             ...context,
             // Unsubscribers
             unsubscribe,
+            unsubscribeUserMontages,
         }
     },
     methods: {
@@ -213,6 +235,89 @@ export default defineComponent({
          */
         $t: function (key: string, params = {}, capitalized = false) {
             return T(key, this.$options.name, params, capitalized)
+        },
+        /**
+         * Fill the montage menu: the core montages of each setup, the user's pinned montages with the keys that select
+         * them, and the raw signals at the top level; the other shipped montages and all of the user's in submenus; and
+         * the entries that open the montage editor.
+         * @param c - The montage control.
+         */
+        buildMontageMenu (c: ControlElement) {
+            const CORE = [/:avg$/, /:lon$/, /:rec$/, /:trv$/]
+            const montages = this.RESOURCE.montages as BiosignalMontage[]
+            const item = (montage: BiosignalMontage, suffix?: string): DropdownItem => ({
+                enabled: true,
+                id: montage.name,
+                label: isUserMontage(montage) ? montage.label : this.$t(montage.label, {}, true),
+                onclick: ['eeg.set-active-montage', montage.name],
+                suffix,
+            })
+            const setupLabel = (montage: BiosignalMontage) => {
+                const name = montage.setup?.name || 'unknown:unknown'
+                return this.$t(montage.setup?.label || name.split(':')[1], {}, true)
+            }
+            const setups = [...new Set(montages.filter(m => !isUserMontage(m)).map(m => m.setup?.name))]
+            const groups = [] as DropdownGroup[]
+            for (const setup of setups) {
+                const core = montages.filter(m => m.setup?.name === setup && CORE.some(r => m.name.match(r)))
+                if (core.length) {
+                    groups.push({ id: setup || '', items: core.map(m => item(m)), label: setupLabel(core[0]) })
+                }
+            }
+            const modifier = this.$store.state.INTERFACE.app.hotkeyAltOrOpt ? 'Alt+Shift+' : 'Shift+'
+            const pinned = pinnedMontageSlots(this.RESOURCE)
+            if (pinned.length) {
+                groups.push({
+                    id: 'pinned-montages',
+                    items: pinned.map((m, i) => item(m, `${modifier}${i + 1}`)),
+                    label: '',
+                })
+            }
+            const extras = montages.filter(m => !isUserMontage(m) && !CORE.some(r => m.name.match(r)))
+            const userMontages = montages.filter(m => isUserMontage(m) && m.name !== DRAFT_MONTAGE)
+            const draft = montages.find(m => m.name === DRAFT_MONTAGE)
+            const active = this.RESOURCE.activeMontage
+            const userItems = userMontages.map(m => item(m, isSessionMontage(m) ? this.$t('This session') : undefined))
+            if (draft) {
+                userItems.push({ ...item(draft), label: this.$t('Montage being edited') })
+            }
+            const others = [
+                {
+                    enabled: true,
+                    id: 'raw-signals',
+                    label: this.$t('Raw signals'),
+                    onclick: ['eeg.set-active-montage', null],
+                },
+            ] as DropdownItem[]
+            if (extras.length) {
+                others.push({
+                    enabled: true,
+                    id: 'more-montages',
+                    items: extras.map(m => {
+                        const extra = item(m)
+                        return setups.length > 1 ? { ...extra, suffix: setupLabel(m) } : extra
+                    }),
+                    label: this.$t('More montages'),
+                    onclick: ['', null],
+                })
+            }
+            others.push({
+                enabled: true,
+                id: 'user-montages',
+                items: userItems.length ? userItems : [{
+                    enabled: false,
+                    id: 'no-user-montages',
+                    label: this.$t('No montages of your own yet'),
+                    onclick: ['', null],
+                }],
+                label: this.$t('Your montages'),
+                onclick: ['', null],
+            })
+            groups.push({ id: 'other-montages', items: others, label: '' })
+            c.groups = groups
+            c.options = []
+            c.value = active?.name || 'raw-signals'
+            c.version++
         },
         constructControls (id?: string) {
             // Reset controls
@@ -266,64 +371,19 @@ export default defineComponent({
                 return { items, value: current === custom ? `${prefix}-custom` : `${prefix}-${current}` }
             }
             if (wants('active-montage')) {
-                const c = control('active-montage')
-                // Construct montages.
-                c.groups = []
-                const availableMontages = this.RESOURCE.montages
-                const montageGroup = {
-                    id: '',
-                    label: '',
-                    items: [] as DropdownItem[],
-                } as DropdownGroup
-                let currentGroup = null as DropdownGroup | null
-                const startNewGroup = (montage: BiosignalMontage, force = false) => {
-                    const setupName = montage.setup?.name || 'unknown:unknown'
-                    const setupLabel = montage.setup?.label || setupName.split(':')[1]
-                    if (currentGroup) {
-                        const completeGroup = {...currentGroup}
-                        c.groups!.push(completeGroup)
-                    }
-                    // Check if we have already loaded some montages into this group.
-                    currentGroup = c.groups!.find(grp => grp.id === setupName) || null
-                    if (!currentGroup || force) {
-                        currentGroup = {...montageGroup}
-                        currentGroup.id = setupName
-                        // If this is a forced group change, it would have the same label, so don't display any.
-                        currentGroup.label = force ? '' : this.$t(setupLabel, {}, true)
-                        currentGroup.items = []
-                    }
-                }
-                let coreAdded = false
-                for (const montage of availableMontages as BiosignalMontage[]) {
-                    const setupName = montage.setup?.name || 'unknown:unknown'
-                    if (currentGroup?.id !== setupName) {
-                        startNewGroup(montage)
-                    }
-                    if (!coreAdded && ![/:avg$/, /:lon$/, /:rec$/, /:trv$/].some(r => montage.name.match(r))) {
-                        // We have added all the core montages, add a separator before the rest.
-                        startNewGroup(montage, true)
-                        coreAdded = true
-                    }
-                    currentGroup!.items.push({
-                        id: montage.name,
-                        enabled: true,
-                        label: this.$t(montage.label),
-                        onclick: ['eeg.set-active-montage', montage.name],
-                    })
-                }
-                if (currentGroup) {
-                    c.groups.push(currentGroup)
-                }
-                // Keep raw signals always on the bottom of the list as a separate option
-                c.options = []
-                c.options.push({
-                    id: 'raw-signals',
-                    enabled: true,
-                    label: this.$t('Raw signals'),
-                    onclick: ['eeg.set-active-montage', null],
-                    value: null,
-                })
-                c.value = this.RESOURCE.activeMontage?.name || 'raw-signals'
+                this.buildMontageMenu(control('active-montage'))
+            }
+            if (wants('montage-rotate') || wants('active-montage')) {
+                const c = control('montage-rotate')
+                const previous = getPreviousMontage(this.RESOURCE)
+                const target = previous ? this.RESOURCE.montages.find(m => m.name === previous) : null
+                c.enabled = previous !== undefined
+                c.onclick = ['eeg.set-active-montage', previous ?? null]
+                c.label = previous === undefined
+                        ? this.$t('Switch back to the previous montage')
+                        : this.$t('Switch back to {montage}', {
+                              montage: target ? this.$t(target.label) : this.$t('Raw signals'),
+                          })
                 c.version++
             }
             if (wants('sensitivity')) {
@@ -538,6 +598,10 @@ export default defineComponent({
                 })
             }
         }, this.ID)
+        // Pins and labels of the user's montages change without the recording's montage list changing.
+        this.unsubscribeUserMontages = onUserMontagesChange(() => {
+            this.constructControls('active-montage')
+        })
         // Wait for web components to be ready before constructing the controls.
         requestAnimationFrame(() => {
             this.constructControls()
@@ -548,6 +612,7 @@ export default defineComponent({
         if (this.unsubscribe) {
             this.unsubscribe()
         }
+        this.unsubscribeUserMontages?.()
         this.$store.state.removeAllEventListeners(this.ID)
     },
 })

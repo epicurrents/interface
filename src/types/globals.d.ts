@@ -113,6 +113,14 @@ export type ApplicationInterfaceConfig = ApplicationConfig & {
         nameOptions?: { label?: string, name: string }[]
     } | null
     /**
+     * Address of a backend that stores the montages the signed-in user has defined, or an empty
+     * string / omitted (the default) to keep them in this browser's storage only.
+     *
+     * Sets the `app.userMontagesBackend` setting before launch; see that setting's documentation in
+     * `@epicurrents/core` for the request contract.
+     */
+    userMontagesBackend?: string
+    /**
      * Address of a backend that stores the signed-in user's settings for their account, or an empty
      * string / omitted (the default) to keep settings on the local device only.
      *

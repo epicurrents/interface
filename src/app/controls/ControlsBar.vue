@@ -106,10 +106,12 @@ import type { ControlElement } from '#types/interface'
 // These have to be imported directly to avoid race-condition issues when the component is loaded for the first time.
 import ButtonControl from '#app/controls/ButtonControl.vue'
 import DropdownControl from '#app/controls/DropdownControl.vue'
+import MenuControl from '#app/controls/MenuControl.vue'
 import OnOffControl from '#app/controls/OnOffControl.vue'
 const CONTROLS = {
     ButtonControl,
     DropdownControl,
+    MenuControl,
     OnOffControl,
 }
 

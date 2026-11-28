@@ -71,8 +71,9 @@ export function useBiosignalKeyboard (
                 }
                 if (
                     hotkey.key !== event.key &&
-                    // Also check event.code because alt changes the value in event.key.
-                    (!event.altKey || hotkey.code !== event.code)
+                    // Also check event.code because alt changes the value in event.key, and so does shift for a
+                    // hotkey that takes it: Shift+1 is `!` on one keyboard layout and `"` on another.
+                    (!(event.altKey || hotkey.shift) || hotkey.code !== event.code)
                 ) {
                     continue
                 }

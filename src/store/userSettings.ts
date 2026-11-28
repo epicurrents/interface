@@ -34,21 +34,12 @@
 import { SETTINGS } from '@epicurrents/core'
 import type { SettingsValue } from '@epicurrents/core/types'
 import { Log } from 'scoped-event-log'
+import { jsonWriteHeaders, timeoutSignal } from './accountRequests'
 
 const SCOPE = 'user-settings'
 
 /** Milliseconds to wait for further changes before writing the accumulated set to the backend. */
 const SAVE_DEBOUNCE_MS = 1_000
-/** Milliseconds before a request to the backend is abandoned. The read is awaited during startup,
- *  so this bounds how long an unreachable backend can delay the viewer opening. */
-const REQUEST_TIMEOUT_MS = 5_000
-/**
- * Cookie holding the CSRF token, and the header the backend expects it echoed in. These are
- * Django's defaults and the convention most session-authenticated backends follow; a backend that
- * does not use them simply sees no such cookie and the header is omitted.
- */
-const CSRF_COOKIE = 'csrftoken'
-const CSRF_HEADER = 'X-CSRFToken'
 /**
  * The shape a stored setting may take, mirroring what the backend accepts: a `<module>.<field>`
  * path naming the setting, and a primitive or a short flat list of primitives as its value.
@@ -64,27 +55,6 @@ let knownSettings = {} as Record<string, SettingsValue>
 let backendRead = false
 /** Pending debounced write, or `null` when no write is scheduled. */
 let saveTimer = null as ReturnType<typeof setTimeout> | null
-
-/** Read a cookie value by name, or an empty string when it is not set. */
-const readCookie = (name: string): string => {
-    if (typeof document === 'undefined') {
-        return ''
-    }
-    for (const part of document.cookie.split(';')) {
-        const [key, ...rest] = part.trim().split('=')
-        if (key === name) {
-            return decodeURIComponent(rest.join('='))
-        }
-    }
-    return ''
-}
-
-/** An abort signal that fires after the request timeout, or undefined where it is unavailable. */
-const timeoutSignal = (): AbortSignal | undefined => {
-    return typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-        : undefined
-}
 
 /** Whether a single value is one the backend will accept. */
 const isStorableValue = (value: unknown): boolean => {
@@ -112,16 +82,11 @@ const writeSettings = async (): Promise<void> => {
     if (!backend) {
         return
     }
-    const headers = { 'Content-Type': 'application/json' } as Record<string, string>
-    const csrfToken = readCookie(CSRF_COOKIE)
-    if (csrfToken) {
-        headers[CSRF_HEADER] = csrfToken
-    }
     try {
         const response = await fetch(backend, {
             body: JSON.stringify({ settings: knownSettings }),
             credentials: 'same-origin',
-            headers: headers,
+            headers: jsonWriteHeaders(),
             method: 'PUT',
             signal: timeoutSignal(),
         })

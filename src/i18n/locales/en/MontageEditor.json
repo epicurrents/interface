@@ -1,0 +1,12 @@
+{
+    "Built from {base}": "Built from {base}",
+    "Chain {n}": "Chain {n}",
+    "Click the reference electrode of {electrode}.": "Click the reference electrode of {electrode}.",
+    "Copy of {montage}": "Copy of {montage}",
+    "Leave {electrode} out too": "Leave {electrode} out too",
+    "Midline {n}": "Midline {n}",
+    "Row {n}": "Row {n}",
+    "{count} derivations are bipolar and would lose their reference electrodes.": "{count} derivations are bipolar and would lose their reference electrodes.",
+    "{electrode} is left out of the average but {homologue} is not, so the average leans to the side of {homologue}.": "{electrode} is left out of the average but {homologue} is not, so the average leans to the side of {homologue}.",
+    "{montage}, selected groups": "{montage}, selected groups"
+}
