@@ -7,6 +7,7 @@
 
 import { safeObjectFrom } from '@epicurrents/core/util'
 import type {
+    BiosignalMontageGroupedTemplate,
     BiosignalMontageTemplate,
     SettingsColor,
     SettingsValue,
@@ -28,7 +29,7 @@ import { getInputForSetting, getSettingForInput } from '#config'
 type ModuleMontageSettings = {
     defaultMontages?: { [setup: string]: [string, string][] }
     defaultSetups?: string[]
-    extraMontages?: { [setup: string]: BiosignalMontageTemplate[] }
+    extraMontages?: { [setup: string]: (BiosignalMontageTemplate | BiosignalMontageGroupedTemplate)[] }
     skipDefaultSetups?: boolean
 }
 
@@ -231,6 +232,17 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
                 options: montageOptions,
                 setting: 'eeg.defaultMontage',
                 text: 'Default montage to use when opening a new recording.',
+                type: 'setting',
+                width: '50%',
+            },
+            {
+                component: 'settings-dropdown',
+                options: [
+                    { label: 'Left side first', value: 'left' },
+                    { label: 'Right side first', value: 'right' },
+                ],
+                setting: 'eeg.montageSideOrder',
+                text: 'The side of the head whose channel groups a montage shows first.',
                 type: 'setting',
                 width: '50%',
             },

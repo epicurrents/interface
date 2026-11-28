@@ -13,7 +13,12 @@ import {
     type State,
 } from "#store"
 import { Log } from "scoped-event-log"
-import type { BiosignalMontageTemplate, ConfigBiosignalSetup, Modify } from "@epicurrents/core/types"
+import type {
+    BiosignalMontageGroupedTemplate,
+    BiosignalMontageTemplate,
+    ConfigBiosignalSetup,
+    Modify,
+} from "@epicurrents/core/types"
 import type { EegResource, EegModuleSettings } from "@epicurrents/eeg-module/types"
 import { initialTrend, isTrendOffered, offeredTrends, schemas, settings } from "./config"
 import { TREND_REGISTRY } from "./trends"
@@ -182,7 +187,7 @@ export const runtime = {
                     if (typeof montage === 'string') {
                         Log.debug(`Fetching extra EEG montage from '${montage}'.`, SCOPE)
                         const response = await fetch(new URL(montage, __EPICURRENTS__.SETUP.assetPath))
-                        montage = await response.json() as BiosignalMontageTemplate
+                        montage = await response.json() as BiosignalMontageTemplate | BiosignalMontageGroupedTemplate
                     }
                     Log.debug(`Adding extra EEG montage '${montage.name}' to setup '${setup}'.`, SCOPE)
                     if (!settings.extraMontages[setup]) {

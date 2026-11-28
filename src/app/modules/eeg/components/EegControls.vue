@@ -165,6 +165,20 @@ export default defineComponent({
                 value: false,
                 version: 0,
             },
+            // Montage groups sidebar toggle.
+            {
+                id: 'montage-groups',
+                align: 'right',
+                iconName: 'layer-group',
+                joinLeft: true,
+                joinRight: true,
+                label: T('Show or hide channel groups', 'EegControls'),
+                onclick: ['eeg.set-open-sidebar', 'montage-groups'],
+                reloadOn: ['property:eeg.open-sidebar', 'resource:activeMontage'],
+                type: 'on-off',
+                value: false,
+                version: 0,
+            },
             // Report window toggle.
             {
                 id: 'report',
@@ -476,6 +490,18 @@ export default defineComponent({
                 c.onclick = [
                     'eeg.set-open-sidebar',
                     isActive ? null : 'annotations',
+                ]
+                c.version++
+            }
+            if (wants('montage-groups')) {
+                const c = control('montage-groups')
+                const isActive = this.$interface.store.modules.get('eeg')!.openSidebar === 'montage-groups'
+                // Montage groups sidebar toggle; a montage built from a flat template has no groups to show.
+                c.enabled = isActive || !!this.RESOURCE.activeMontage?.groups.length
+                c.value = isActive
+                c.onclick = [
+                    'eeg.set-open-sidebar',
+                    isActive ? null : 'montage-groups',
                 ]
                 c.version++
             }

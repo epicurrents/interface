@@ -89,6 +89,7 @@ import undo from '@material-symbols/svg-400/outlined/undo.svg?raw'
 import unfold_less from '@material-symbols/svg-400/outlined/unfold_less.svg?raw'
 import unfold_more from '@material-symbols/svg-400/outlined/unfold_more.svg?raw'
 import videocam from '@material-symbols/svg-400/outlined/videocam.svg?raw'
+import view_agenda from '@material-symbols/svg-400/outlined/view_agenda.svg?raw'
 import vital_signs from '@material-symbols/svg-400/outlined/vital_signs.svg?raw'
 import warning from '@material-symbols/svg-400/outlined/warning.svg?raw'
 
@@ -170,6 +171,7 @@ export const ICON_SVGS: Record<string, { outlined: string; filled?: string }> = 
     unfold_less:                    { outlined: unfold_less },
     unfold_more:                    { outlined: unfold_more },
     videocam:                       { outlined: videocam },
+    view_agenda:                    { outlined: view_agenda },
     vital_signs:                    { outlined: vital_signs },
     warning:                        { outlined: warning, filled: warning_filled },
 }
@@ -230,6 +232,7 @@ const FA_TO_MATERIAL: Record<string, string> = {
     'highlighter':                      'ink_highlighter',
     'info-circle':                      'info',
     'input-text':                       'text_fields',
+    'layer-group':                      'view_agenda',
     'link':                             'link',
     'link-slash':                       'link_off',
     'magnifying-glass-waveform':        'manage_search',

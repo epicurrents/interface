@@ -9,6 +9,7 @@ import type { InterfaceSchema, } from '#types/interface'
 import type { CommonBiosignalInterfaceSettings, HotkeyProperties, RecursivePartial } from '#types/config'
 import type { ModuleConfiguration } from '#types/globals'
 import type {
+    BiosignalMontageGroupedTemplate,
     BiosignalMontageTemplate,
     CommonBiosignalSettings,
     ConfigBiosignalSetup,
@@ -202,9 +203,12 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
             notch?: number
         }[]
     }
-    /** Additional montages to use as { [setup name]: EegMontage } */
+    /**
+     * Additional montages to use as { [setup name]: montage templates }. A grouped template may name a base among the
+     * templates of its setup, listed before it here or shipped with the setup.
+     */
     extraMontages: {
-        [setup: string]: BiosignalMontageTemplate[]
+        [setup: string]: (BiosignalMontageTemplate | BiosignalMontageGroupedTemplate)[]
     }
     /** Additional EEG setups to use. */
     extraSetups: ConfigBiosignalSetup[]
@@ -392,7 +396,7 @@ export type EegModuleConfiguration = ModuleConfiguration & {
     cascadeMontages?: EegInterfaceSettings['cascadeMontages']
     epochMode?: EegInterfaceSettings['epochMode']
     extraMontages?: {
-        [setup: string]: (BiosignalMontageTemplate | string)[]
+        [setup: string]: (BiosignalMontageTemplate | BiosignalMontageGroupedTemplate | string)[]
     }
     extraSetups?: (ConfigBiosignalSetup | string)[]
     /**

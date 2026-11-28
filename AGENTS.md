@@ -163,6 +163,7 @@ App.vue
               │     └── FindingPicker (the `codes` slot: HED-SCORE findings)
               ├── EegAnalysisTools (PSD, topomap windows)
               ├── AnnotationSidebar (right panel)
+              ├── MontageGroupsSidebar (right panel, in place of the annotations)
               └── EegNavigator (overview strip at bottom)
 ```
 
@@ -170,7 +171,7 @@ App.vue
 
 - Two nested `SplitPanelView` panels:
   - **Outer** (vertical split): signal area (top, ~80%) + navigator strip (bottom)
-  - **Inner** (horizontal split): plot+overlays (left) + annotation sidebar (right)
+  - **Inner** (horizontal split): plot+overlays (left) + the sidebar `eeg.open-sidebar` names (right): `annotations`, or `montage-groups`, which lists the active montage's channel groups with a switch per group and side. That sidebar reads `BiosignalMontage.groups` and re-reads it on the montage's `groups` change and on `activeMontage`, since core-owned state does not notify the template
 - Tracks: `visibleRange`, `viewRange`, `secPerPage`, `pxPerSecond`, `plotDimensions`
 - `useEegContext(store)` provides reactive access to `RESOURCE`, `SETTINGS`, `MONTAGE` from the EEG module's Vuex context
 - The analysis tools (`EegAnalysisTools`), opened on signal selection (right-click drag), and the report are shown in a `DetachedWindow` (see [The detachable window](#the-detachable-window))

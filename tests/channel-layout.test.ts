@@ -19,7 +19,7 @@ import {
 } from '#app/views/biosignal/channelLayout'
 import type { ChannelLayoutSettings } from '#types/config'
 
-/** A settings object that, like the `useContext` Proxy, can be read by property but has no own keys. */
+/** A settings object that can be read by property but has no own keys, so a spread of it loses every value. */
 const readOnlyProxy = (values: Record<string, unknown>) => new Proxy({} as Record<string, unknown>, {
     get: (_, name) => values[name as string],
     has: (_, name) => name in values,

@@ -254,6 +254,9 @@
                         v-on:tab-changed="selectDrawerTab"
                         v-on:undo-remove="undoRemoveEvents"
                     ></annotation-sidebar>
+                    <montage-groups-sidebar v-if="sidebarOpen === 'montage-groups'"
+                        class="sidebar"
+                    ></montage-groups-sidebar>
                 </template>
             </split-panel-view>
         </template>
@@ -375,6 +378,7 @@ import { appContextClass } from '#app/appContextClass'
 import AnnotationLabels from '#app/views/biosignal/overlays/AnnotationLabels.vue'
 import AnnotationEditor from '#app/views/biosignal/overlays/AnnotationEditor.vue'
 import AnnotationSidebar from '#app/views/biosignal/sidebars/AnnotationSidebar.vue'
+import MontageGroupsSidebar from '#app/views/biosignal/sidebars/MontageGroupsSidebar.vue'
 import CascadeAnnotations from '#app/views/biosignal/overlays/CascadeAnnotations.vue'
 import CascadeOverlay from '#app/views/biosignal/overlays/CascadeOverlay.vue'
 import CascadeSelections from '#app/views/biosignal/overlays/CascadeSelections.vue'
@@ -444,6 +448,7 @@ export default defineComponent({
         EegPlot,
         EegTrend,
         FindingPicker,
+        MontageGroupsSidebar,
         PlotYAxis,
         SplitPanelView,
         TimescaleGrid,
