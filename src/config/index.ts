@@ -435,7 +435,7 @@ export const useContext = (store: Pick<EpiCStore, "state">, context: string, com
      */
     const makeSettingsProxy = (intfObj: Record<string, unknown> | null | undefined,
                                mainObj: Record<string, unknown> | null | undefined): unknown => {
-        return new Proxy({} as Record<string | symbol, unknown>, {
+        const proxy: Record<string | symbol, unknown> = new Proxy({} as Record<string | symbol, unknown>, {
             get (_, name, receiver) {
                 const intfVal = intfObj && Reflect.has(intfObj, name)
                               ? Reflect.get(intfObj, name, receiver) : undefined
@@ -469,7 +469,30 @@ export const useContext = (store: Pick<EpiCStore, "state">, context: string, com
                 return Boolean((intfObj && Reflect.has(intfObj, name))
                             || (mainObj && Reflect.has(mainObj, name)))
             },
+            // Enumerating a joined object lists the keys of both sources, so `Object.keys` and `Object.entries` on a
+            // field both trees declare, such as `_userDefinable`, see every key rather than none.
+            ownKeys () {
+                const keys = new Set<string | symbol>([
+                    ...(intfObj ? Reflect.ownKeys(intfObj) : []),
+                    ...(mainObj ? Reflect.ownKeys(mainObj) : []),
+                ])
+                return [...keys]
+            },
+            getOwnPropertyDescriptor (_, name) {
+                if (!(intfObj && Reflect.has(intfObj, name)) && !(mainObj && Reflect.has(mainObj, name))) {
+                    return undefined
+                }
+                const source = intfObj && Reflect.has(intfObj, name) ? intfObj : mainObj!
+                const descriptor = Reflect.getOwnPropertyDescriptor(source, name)
+                return {
+                    configurable: true,
+                    enumerable: descriptor?.enumerable ?? true,
+                    value: proxy[name],
+                    writable: true,
+                }
+            },
         })
+        return proxy
     }
     const intfSettingsRoot = context === 'app' ? INTERFACE.app : INTERFACE.modules.get(context)?.settings
     const mainSettingsRoot = context === 'app' ? store.state.SETTINGS.app : store.state.SETTINGS.modules[context]
