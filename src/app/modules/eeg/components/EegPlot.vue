@@ -1156,13 +1156,18 @@ export default defineComponent({
         // caching pass the first frames can be short of the view; each covering status advance
         // issues one more update until the view is fully drawn. Spurious calls are cheap — a
         // covered view resolves in a single coordinated read.
+        // An update counts when either end of the status moves. A recording opened past its start loads the part
+        // at the view first, often up to the recording end, and the fill from the start then only moves the
+        // status start; skipping that update keeps whatever the view drew before the start was in the cache.
+        let prevCacheStart = -1
         let prevCacheEnd = -1
         this.RESOURCE.onPropertyChange('signalCacheStatus', () => {
             const cacheStart = this.RESOURCE.signalCacheStatus[0]
             const cacheEnd = this.RESOURCE.signalCacheStatus[1]
-            if (cacheEnd === prevCacheEnd) {
+            if (cacheStart === prevCacheStart && cacheEnd === prevCacheEnd) {
                 return
             }
+            prevCacheStart = cacheStart
             prevCacheEnd = cacheEnd
             const covers = cacheEnd > 0
                            && cacheStart <= this.RESOURCE.viewStart
