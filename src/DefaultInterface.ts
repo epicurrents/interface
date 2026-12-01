@@ -80,9 +80,28 @@ export const DefaultInterface: DefaultInterfaceModuleConstructor
 
     app = null as null | App
     epic = null as null | EpicurrentsApp
+
+    /**
+     * Update Vuex store fullscreen property when document fullscreen state changes.
+     * @returns void
+     */
+    fullscreenChange = () => {
+        if (!this.store) {
+            return
+        }
+        const appCont = document.querySelector(
+            `#epicurrents${this.store?.instance?.state.APP.containerId}`
+        ) as HTMLDivElement
+        if (document.fullscreenElement === appCont) {
+            this.store.instance?.commit('set-fullscreen', true)
+        } else {
+            this.store.instance?.commit('set-fullscreen', false)
+        }
+    }
+
+    i18n = null as null | I18n<any, any, any, boolean>
     instance = null as null | ComponentPublicInstance
     isReady = false
-    i18n = null as null | I18n<any, any, any, boolean>
     readyWaiters = [] as ((success: boolean) => void)[]
     store = null as null | InterfaceStoreManager
 
@@ -288,23 +307,6 @@ export const DefaultInterface: DefaultInterfaceModuleConstructor
      */
     displayUI () {
         this.store?.instance?.commit('display-viewer')
-    }
-    /**
-     * Update Vuex store fullscreen property when document fullscreen state changes.
-     * @returns void
-     */
-    fullscreenChange = () => {
-        if (!this.store) {
-            return
-        }
-        const appCont = document.querySelector(
-            `#epicurrents${this.store?.instance?.state.APP.containerId}`
-        ) as HTMLDivElement
-        if (document.fullscreenElement === appCont) {
-            this.store.instance?.commit('set-fullscreen', true)
-        } else {
-            this.store.instance?.commit('set-fullscreen', false)
-        }
     }
 
     /**

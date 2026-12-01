@@ -30,7 +30,6 @@ export default class CanvasPlot implements BiosignalPlot {
     protected _canvas: HTMLCanvasElement
     protected _context: CanvasRenderingContext2D | null = null
     protected _params: BiosignalPlotConfig | null = null
-    protected _width: number | string = 0
     /**
      * Amount of vertical pixels per signal sensitivity reference unit.
      * @remarks
@@ -39,6 +38,7 @@ export default class CanvasPlot implements BiosignalPlot {
      */
     protected _pxPerSensRefUnit = 0
     protected _traces = [] as BiosignalTrace[]
+    protected _width: number | string = 0
 
     constructor (config?: BiosignalPlotConfig) {
         // Create a canvas in the container

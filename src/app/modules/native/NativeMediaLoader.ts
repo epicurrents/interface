@@ -54,6 +54,31 @@ export default class NativeMediaLoader implements StudyLoader {
     }
 
     /**
+     * Build the study context for one media file.
+     * @param name - Display name of the study.
+     * @param url - Address of the file.
+     * @param mime - MIME type of the file, or an empty string when it is not known.
+     * @param ownsUrl - True when `url` is an object URL this loader minted and the resource must revoke.
+     */
+    protected _study (name: string, url: string, mime: string, ownsUrl: boolean): StudyContext {
+        const study = studyContextTemplate({ modality: this._modality, name })
+        study.format = this._modality
+        study.meta = { ownsUrl }
+        study.files.push({
+            file: null,
+            format: this._modality,
+            mime: mime || null,
+            modality: this._modality,
+            name,
+            partial: false,
+            range: [],
+            role: 'data',
+            url,
+        })
+        return study
+    }
+
+    /**
      * List a media file from its address, or from a local file, for which an object URL is minted that the resource
      * revokes. The browser reads the file, so the resource is ready as listed and its activation loads nothing.
      */
@@ -138,30 +163,5 @@ export default class NativeMediaLoader implements StudyLoader {
         const index = this._nextIndex++
         this._studies.set(index, study)
         return index
-    }
-
-    /**
-     * Build the study context for one media file.
-     * @param name - Display name of the study.
-     * @param url - Address of the file.
-     * @param mime - MIME type of the file, or an empty string when it is not known.
-     * @param ownsUrl - True when `url` is an object URL this loader minted and the resource must revoke.
-     */
-    protected _study (name: string, url: string, mime: string, ownsUrl: boolean): StudyContext {
-        const study = studyContextTemplate({ modality: this._modality, name })
-        study.format = this._modality
-        study.meta = { ownsUrl }
-        study.files.push({
-            file: null,
-            format: this._modality,
-            mime: mime || null,
-            modality: this._modality,
-            name,
-            partial: false,
-            range: [],
-            role: 'data',
-            url,
-        })
-        return study
     }
 }

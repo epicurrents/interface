@@ -37,13 +37,40 @@ export default class WebGlPlotTrace implements WebGlTrace {
     protected _viewRange = 0
     protected _xyPairs: Float32Array = new Float32Array()
 
+    /**
+     * @param viewRange - Duration in seconds that the plot width spans. When given (and the sampling rate is known), datapoints are positioned by their time within the view; otherwise they are spread evenly over `length`.
+     */
+    constructor (
+        parent: BiosignalPlot,
+        color: WebGlCompatibleColor,
+        length: number,
+        sensitivity: number,
+        samplingRate: number,
+        samplesPerPx: number,
+        downsampleFactor: number,
+        polarity: 1 | -1,
+        scale: number,
+        offset: number,
+        viewRange = 0,
+    ) {
+        this._color = color
+        this._downsampleFactor = downsampleFactor
+        this._offset = offset
+        this._parent = parent
+        this._polarity = polarity
+        this._samplesPerPx = samplesPerPx
+        this._samplingRate = samplingRate
+        this._sensitivity = sensitivity
+        this._scale = scale
+        this._viewRange = viewRange
+        this._xyPairs = new Float32Array(
+            2*Math.floor(
+                Math.max(0, length)
+            )
+        )
+        this.initData()
+    }
 
-    get scale () {
-        return this._scale
-    }
-    set scale (value: number) {
-        this._scale = value
-    }
     get buffer () {
         return this._buffer
     }
@@ -83,12 +110,14 @@ export default class WebGlPlotTrace implements WebGlTrace {
     get opacity () {
         return this._opacity
     }
-    get pointCount () {
-        return this._pointCount
-    }
     set opacity (value: number | undefined) {
         this._opacity = value
     }
+
+    get pointCount () {
+        return this._pointCount
+    }
+
     get polarity () {
         return this._polarity
     }
@@ -107,6 +136,14 @@ export default class WebGlPlotTrace implements WebGlTrace {
     get samplingRate () {
         return this._samplingRate
     }
+
+    get scale () {
+        return this._scale
+    }
+    set scale (value: number) {
+        this._scale = value
+    }
+
     get sensitivity () {
         return this._sensitivity
     }
@@ -115,40 +152,6 @@ export default class WebGlPlotTrace implements WebGlTrace {
     }
     get xy () {
         return this._xyPairs
-    }
-
-    /**
-     * @param viewRange - Duration in seconds that the plot width spans. When given (and the sampling rate is known), datapoints are positioned by their time within the view; otherwise they are spread evenly over `length`.
-     */
-    constructor (
-        parent: BiosignalPlot,
-        color: WebGlCompatibleColor,
-        length: number,
-        sensitivity: number,
-        samplingRate: number,
-        samplesPerPx: number,
-        downsampleFactor: number,
-        polarity: 1 | -1,
-        scale: number,
-        offset: number,
-        viewRange = 0,
-    ) {
-        this._color = color
-        this._downsampleFactor = downsampleFactor
-        this._offset = offset
-        this._parent = parent
-        this._polarity = polarity
-        this._samplesPerPx = samplesPerPx
-        this._samplingRate = samplingRate
-        this._sensitivity = sensitivity
-        this._scale = scale
-        this._viewRange = viewRange
-        this._xyPairs = new Float32Array(
-            2*Math.floor(
-                Math.max(0, length)
-            )
-        )
-        this.initData()
     }
 
     getData () {

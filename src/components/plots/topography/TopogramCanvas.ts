@@ -81,36 +81,6 @@ export default class TopogramCanvas {
         }
     }
 
-    /**
-     * Draw one frame.
-     * @param values - One voltage per electrode, in the topogram's own channel order.
-     * @param limit - Voltage mapped to full saturation.
-     * @param contours - Number of contour levels either side of zero; 0 draws none.
-     * @param ramp - Diverging colour ramp.
-     */
-    draw (values: ArrayLike<number>, limit: number, contours: number, ramp: DivergingRamp) {
-        const context = this._canvas.getContext('2d')
-        const bufferContext = this._buffer.getContext('2d')
-        if (!context || !bufferContext || !this._image) {
-            return
-        }
-        this._topogram.toRgba(values, this._image.data, limit, ramp)
-        bufferContext.putImageData(this._image, 0, 0)
-        const size = this._canvas.width
-        const headDiameter = size*this._inset
-        // The grid spans the field's disc, which is the head circle scaled by the topogram's extent.
-        const diameter = headDiameter*this._topogram.extent
-        const offset = (size - diameter)/2
-        const scale = diameter/this._topogram.resolution
-        context.clearRect(0, 0, size, this._canvas.height)
-        context.drawImage(this._buffer, offset, offset, diameter, diameter)
-        if (contours > 0) {
-            this._drawContours(context, values, limit, contours, offset, scale)
-        }
-        this._drawOutline(context, size, headDiameter/2)
-        this._drawElectrodes(context, size, offset, scale)
-    }
-
     protected _drawContours (
         context: CanvasRenderingContext2D,
         values: ArrayLike<number>,
@@ -217,6 +187,36 @@ export default class TopogramCanvas {
             return color
         }
         return getComputedStyle(this._canvas).color || '#888'
+    }
+
+    /**
+     * Draw one frame.
+     * @param values - One voltage per electrode, in the topogram's own channel order.
+     * @param limit - Voltage mapped to full saturation.
+     * @param contours - Number of contour levels either side of zero; 0 draws none.
+     * @param ramp - Diverging colour ramp.
+     */
+    draw (values: ArrayLike<number>, limit: number, contours: number, ramp: DivergingRamp) {
+        const context = this._canvas.getContext('2d')
+        const bufferContext = this._buffer.getContext('2d')
+        if (!context || !bufferContext || !this._image) {
+            return
+        }
+        this._topogram.toRgba(values, this._image.data, limit, ramp)
+        bufferContext.putImageData(this._image, 0, 0)
+        const size = this._canvas.width
+        const headDiameter = size*this._inset
+        // The grid spans the field's disc, which is the head circle scaled by the topogram's extent.
+        const diameter = headDiameter*this._topogram.extent
+        const offset = (size - diameter)/2
+        const scale = diameter/this._topogram.resolution
+        context.clearRect(0, 0, size, this._canvas.height)
+        context.drawImage(this._buffer, offset, offset, diameter, diameter)
+        if (contours > 0) {
+            this._drawContours(context, values, limit, contours, offset, scale)
+        }
+        this._drawOutline(context, size, headDiameter/2)
+        this._drawElectrodes(context, size, offset, scale)
     }
 
     /**

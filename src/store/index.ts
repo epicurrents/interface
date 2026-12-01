@@ -210,6 +210,21 @@ export default class AppStore implements InterfaceStoreManager {
     private services = new Map<string, AssetService>()
     private store: Store<State>
 
+    init = (appInstance?: App) => {
+        if (this.isInitialized) {
+            Log.warn(`Tried to initialize an already initialized store.`, SCOPE)
+            return this.store
+        }
+        // FIRST set logging threshold, so all possible messages are seen
+        Log.setPrintThreshold(this.store.state.SETTINGS.app.logThreshold)
+        // Use in provided Vue app instance
+        if (appInstance) {
+            appInstance.use(this.store)
+        }
+        this.isInitialized = true
+        return this.store
+    }
+
     constructor (runtimeState?: StateManager) {
         if (!runtimeState) {
             // This should only be used in testing.
@@ -299,8 +314,85 @@ export default class AppStore implements InterfaceStoreManager {
         })
     }
 
+    get APP () {
+        return this.store.state.APP
+    }
+
     get instance () {
         return this.store
+    }
+
+    get INTERFACE () {
+        return this.store.state.INTERFACE
+    }
+    get ONNX () {
+        return this.store.state.SERVICES.get('onnx')
+    }
+    get PYODIDE () {
+        return this.store.state.SERVICES.get('pyodide')
+    }
+    get SETTINGS () {
+        return this.runtime?.SETTINGS || SETTINGS
+    }
+
+    /**
+     * Apply a map of `<module>.<field>` settings, skipping any field the owning module does not
+     * list as user-definable and any value whose type does not match the declared constructor.
+     *
+     * Values are written through `useContext().setFieldValue`, which reaches the settings object
+     * directly instead of going through the `SET_SETTINGS_VALUE` mutation, and each write is marked
+     * `source: 'system'`. Both say the same thing by different means: applying a stored set is not
+     * the user changing a setting, and anything that writes changes back out — device storage, the
+     * settings backend — must not act on it, or restoring a set would send it straight back to
+     * where it came from. The mark is what a listener on the event bus can see; the mutation
+     * bypass only hides the write from the code sitting inside that mutation.
+     *
+     * @param settings - Map of full settings paths to values.
+     * @param origin - Where the values came from, used in log messages ('local' / 'user account').
+     */
+    private applySettingsMap (settings: { [field: string]: unknown }, origin: string) {
+        field_loop:
+        for (const [field, value] of Object.entries(settings)) {
+            const match = field.match(/^(.+?)\.(.+)$/)
+            if (!match) {
+                continue
+            }
+            const [_fullField, mod, modField] = match
+            // App is a special case.
+            const userDefinable = mod === 'app'
+                                ? Object.assign({},
+                                    { ... appSettings._userDefinable },
+                                    { ... SETTINGS.app._userDefinable },
+                                )
+                                : Object.assign({},
+                                    {
+                                        ... this.store.state.INTERFACE.modules
+                                                .get(mod)
+                                                ?.settings
+                                                ?._userDefinable
+                                            || {},
+                                    },
+                                    {
+                                        ... SETTINGS.modules[
+                                                mod as keyof AppSettings
+                                            ]?._userDefinable
+                                    }
+                                )
+            if (!Object.keys(userDefinable).length) {
+                continue
+            }
+            // Check that the setting can be modified.
+            for (const [uField, uConstr] of Object.entries(userDefinable)) {
+                if (uField === modField && (value as any)?.constructor === uConstr) {
+                    useContext(this.store, mod).setFieldValue(field, value as SettingsValue, { source: 'system' })
+                    Log.debug(`Applied ${origin} value ${value} to settings field ${field}`, SCOPE)
+                    continue field_loop
+                }
+            }
+            Log.warn(
+                `Setting ${field} cannot be set by the user or the value type is incorrect.`,
+            SCOPE)
+        }
     }
 
     addModule (
@@ -372,81 +464,6 @@ export default class AppStore implements InterfaceStoreManager {
         this.services.set(serviceKey, service)
     }
 
-    init = (appInstance?: App) => {
-        if (this.isInitialized) {
-            Log.warn(`Tried to initialize an already initialized store.`, SCOPE)
-            return this.store
-        }
-        // FIRST set logging threshold, so all possible messages are seen
-        Log.setPrintThreshold(this.store.state.SETTINGS.app.logThreshold)
-        // Use in provided Vue app instance
-        if (appInstance) {
-            appInstance.use(this.store)
-        }
-        this.isInitialized = true
-        return this.store
-    }
-
-    /**
-     * Apply a map of `<module>.<field>` settings, skipping any field the owning module does not
-     * list as user-definable and any value whose type does not match the declared constructor.
-     *
-     * Values are written through `useContext().setFieldValue`, which reaches the settings object
-     * directly instead of going through the `SET_SETTINGS_VALUE` mutation, and each write is marked
-     * `source: 'system'`. Both say the same thing by different means: applying a stored set is not
-     * the user changing a setting, and anything that writes changes back out — device storage, the
-     * settings backend — must not act on it, or restoring a set would send it straight back to
-     * where it came from. The mark is what a listener on the event bus can see; the mutation
-     * bypass only hides the write from the code sitting inside that mutation.
-     *
-     * @param settings - Map of full settings paths to values.
-     * @param origin - Where the values came from, used in log messages ('local' / 'user account').
-     */
-    private applySettingsMap (settings: { [field: string]: unknown }, origin: string) {
-        field_loop:
-        for (const [field, value] of Object.entries(settings)) {
-            const match = field.match(/^(.+?)\.(.+)$/)
-            if (!match) {
-                continue
-            }
-            const [_fullField, mod, modField] = match
-            // App is a special case.
-            const userDefinable = mod === 'app'
-                                ? Object.assign({},
-                                    { ... appSettings._userDefinable },
-                                    { ... SETTINGS.app._userDefinable },
-                                )
-                                : Object.assign({},
-                                    {
-                                        ... this.store.state.INTERFACE.modules
-                                                .get(mod)
-                                                ?.settings
-                                                ?._userDefinable
-                                            || {},
-                                    },
-                                    {
-                                        ... SETTINGS.modules[
-                                                mod as keyof AppSettings
-                                            ]?._userDefinable
-                                    }
-                                )
-            if (!Object.keys(userDefinable).length) {
-                continue
-            }
-            // Check that the setting can be modified.
-            for (const [uField, uConstr] of Object.entries(userDefinable)) {
-                if (uField === modField && (value as any)?.constructor === uConstr) {
-                    useContext(this.store, mod).setFieldValue(field, value as SettingsValue, { source: 'system' })
-                    Log.debug(`Applied ${origin} value ${value} to settings field ${field}`, SCOPE)
-                    continue field_loop
-                }
-            }
-            Log.warn(
-                `Setting ${field} cannot be set by the user or the value type is incorrect.`,
-            SCOPE)
-        }
-    }
-
     loadLocalSettings () {
         // Check if the local storage contains settings.
         // Prioritize session storage over local storage, so we can mmaintain different settings in multiple open tabs.
@@ -468,20 +485,5 @@ export default class AppStore implements InterfaceStoreManager {
         // on another machine expects to find it that way here, not overridden by whatever this
         // browser happened to have stored from an earlier session.
         this.applySettingsMap(settings, 'user account')
-    }
-    get APP () {
-        return this.store.state.APP
-    }
-    get INTERFACE () {
-        return this.store.state.INTERFACE
-    }
-    get ONNX () {
-        return this.store.state.SERVICES.get('onnx')
-    }
-    get PYODIDE () {
-        return this.store.state.SERVICES.get('pyodide')
-    }
-    get SETTINGS () {
-        return this.runtime?.SETTINGS || SETTINGS
     }
 }

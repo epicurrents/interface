@@ -48,6 +48,7 @@ export default class WebGlPlot implements BiosignalPlot {
     protected _background: WebGlCompatibleColor
     protected _canvas: HTMLCanvasElement
     protected _context: WebGLRenderingContext | null = null
+
     /**
      * Take a new canvas and context in place of a lost one, with the same container, configuration and traces, and
      * draw the traces again. Chrome keeps a limited number of live WebGL contexts per renderer process and drops the
@@ -73,9 +74,9 @@ export default class WebGlPlot implements BiosignalPlot {
         }
         this._updateLines()
     }
+
     protected _params: WebGlPlotConfig | null = null
     protected _program: WebGLProgram | null = null
-    protected _width: number | string = 0
     /**
      * Amount of vertical pixels per signal sensitivity reference unit.
      * @remarks
@@ -84,6 +85,7 @@ export default class WebGlPlot implements BiosignalPlot {
      */
     protected _pxPerSensRefUnit = 0
     protected _traces = [] as WebGlTrace[]
+    protected _width: number | string = 0
 
     constructor (config?: WebGlPlotConfig) {
         // Save background color.
@@ -158,6 +160,46 @@ export default class WebGlPlot implements BiosignalPlot {
         //       Check if there is a mode similar to CSS multiply or darken
         this._context.enable(this._context.BLEND)
         this._context.blendFunc(this._context.SRC_COLOR, this._context.DST_COLOR)
+    }
+
+    /**
+     * Draw a single trace as a sequence of colour segments.
+     *
+     * Each segment is one `LINE_STRIP` span in its own colour; vertex ranges
+     * between segments (and before the first / after the last) fall back to the
+     * trace's base colour. Consecutive spans share their boundary vertex so the
+     * rendered line stays continuous across colour changes.
+     * @param applyColor - Sets the fragment colour uniform, honouring trace opacity.
+     */
+    protected _drawSegmentedLine (
+        gl: WebGLRenderingContext,
+        line: WebGlTrace,
+        segments: WebGlTraceColorSegment[],
+        applyColor: (color: WebGlCompatibleColor) => void,
+    ) {
+        const last = line.pointCount - 1
+        if (last < 1) {
+            return
+        }
+        const drawSpan = (from: number, to: number, color: WebGlCompatibleColor) => {
+            // A LINE_STRIP of a single vertex renders nothing; skip empty spans.
+            if (to <= from) {
+                return
+            }
+            applyColor(color)
+            gl.drawArrays(gl.LINE_STRIP, from, to - from + 1)
+        }
+        let cursor = 0
+        for (const segment of segments) {
+            const start = Math.max(cursor, Math.min(last, Math.round(segment.start)))
+            const end = Math.max(start, Math.min(last, Math.round(segment.end)))
+            // Base-coloured gap before this segment.
+            drawSpan(cursor, start, line.color)
+            drawSpan(start, end, segment.color)
+            cursor = Math.max(cursor, end)
+        }
+        // Base-coloured remainder after the last segment.
+        drawSpan(cursor, last, line.color)
     }
 
     /**
@@ -268,46 +310,6 @@ export default class WebGlPlot implements BiosignalPlot {
                 this._drawSegmentedLine(gl, line, segments, applyColor)
             }
         }
-    }
-
-    /**
-     * Draw a single trace as a sequence of colour segments.
-     *
-     * Each segment is one `LINE_STRIP` span in its own colour; vertex ranges
-     * between segments (and before the first / after the last) fall back to the
-     * trace's base colour. Consecutive spans share their boundary vertex so the
-     * rendered line stays continuous across colour changes.
-     * @param applyColor - Sets the fragment colour uniform, honouring trace opacity.
-     */
-    protected _drawSegmentedLine (
-        gl: WebGLRenderingContext,
-        line: WebGlTrace,
-        segments: WebGlTraceColorSegment[],
-        applyColor: (color: WebGlCompatibleColor) => void,
-    ) {
-        const last = line.pointCount - 1
-        if (last < 1) {
-            return
-        }
-        const drawSpan = (from: number, to: number, color: WebGlCompatibleColor) => {
-            // A LINE_STRIP of a single vertex renders nothing; skip empty spans.
-            if (to <= from) {
-                return
-            }
-            applyColor(color)
-            gl.drawArrays(gl.LINE_STRIP, from, to - from + 1)
-        }
-        let cursor = 0
-        for (const segment of segments) {
-            const start = Math.max(cursor, Math.min(last, Math.round(segment.start)))
-            const end = Math.max(start, Math.min(last, Math.round(segment.end)))
-            // Base-coloured gap before this segment.
-            drawSpan(cursor, start, line.color)
-            drawSpan(start, end, segment.color)
-            cursor = Math.max(cursor, end)
-        }
-        // Base-coloured remainder after the last segment.
-        drawSpan(cursor, last, line.color)
     }
 
     protected _updateViewport () {

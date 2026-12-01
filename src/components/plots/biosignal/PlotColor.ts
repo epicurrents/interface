@@ -13,6 +13,13 @@ export default class PlotColor implements WebGlCompatibleColor {
     protected _g: number
     protected _r: number
 
+    constructor (r: number, g: number, b: number, a: number) {
+        this._a = a
+        this._b = b
+        this._g = g
+        this._r = r
+    }
+
     get a () {
         return this._a
     }
@@ -29,12 +36,5 @@ export default class PlotColor implements WebGlCompatibleColor {
     }
     get r () {
         return this._r
-    }
-
-    constructor (r: number, g: number, b: number, a: number) {
-        this._a = a
-        this._b = b
-        this._g = g
-        this._r = r
     }
 }

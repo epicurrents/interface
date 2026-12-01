@@ -143,6 +143,31 @@ export default class ScalpFieldRenderer {
     protected _map: EegSurfaceFieldMapInterface
     protected _normalBuffer: WebGLBuffer | null = null
     protected _occlusionBuffer: WebGLBuffer | null = null
+
+    protected _onPointerDown = (event: PointerEvent) => {
+        this._drag = [event.clientX, event.clientY]
+        this._canvas.setPointerCapture(event.pointerId)
+    }
+
+    protected _onPointerMove = (event: PointerEvent) => {
+        if (!this._drag) {
+            return
+        }
+        // Both signs follow the screen-x sign of the view matrix: with the negated screen-x row, the
+        // head must turn towards the pointer, not away from it.
+        this.yaw = this._yaw - (event.clientX - this._drag[0])*DRAG_SPEED
+        this.pitch = this._pitch - (event.clientY - this._drag[1])*DRAG_SPEED
+        this._drag = [event.clientX, event.clientY]
+        this.render()
+    }
+
+    protected _onPointerUp = (event: PointerEvent) => {
+        this._drag = null
+        if (this._canvas.hasPointerCapture(event.pointerId)) {
+            this._canvas.releasePointerCapture(event.pointerId)
+        }
+    }
+
     protected _options: typeof DEFAULT_OPTIONS
     protected _pitch = DEFAULT_PITCH
     protected _positionBuffer: WebGLBuffer | null = null
@@ -214,6 +239,20 @@ export default class ScalpFieldRenderer {
         this._yaw = value
     }
 
+    protected _createAttributeBuffer (data: Float32Array, attribute: string, size: number, usage: number) {
+        const gl = this._context
+        if (!gl || !this._program) {
+            return null
+        }
+        const buffer = gl.createBuffer()
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        gl.bufferData(gl.ARRAY_BUFFER, data, usage)
+        const location = gl.getAttribLocation(this._program, attribute)
+        gl.enableVertexAttribArray(location)
+        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0)
+        return buffer
+    }
+
     protected _createBuffers () {
         const gl = this._context
         if (!gl) {
@@ -280,20 +319,6 @@ export default class ScalpFieldRenderer {
         gl.clearColor(background[0], background[1], background[2], background[3])
     }
 
-    protected _createAttributeBuffer (data: Float32Array, attribute: string, size: number, usage: number) {
-        const gl = this._context
-        if (!gl || !this._program) {
-            return null
-        }
-        const buffer = gl.createBuffer()
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-        gl.bufferData(gl.ARRAY_BUFFER, data, usage)
-        const location = gl.getAttribLocation(this._program, attribute)
-        gl.enableVertexAttribArray(location)
-        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0)
-        return buffer
-    }
-
     protected _createProgram () {
         const gl = this._context
         if (!gl) {
@@ -332,109 +357,6 @@ export default class ScalpFieldRenderer {
     /** Map one head coordinate into the -1..1 cube the shader draws in. */
     protected _normalizeAxis (value: number, axis: number) {
         return (value - this._center[axis])/this._half*FILL
-    }
-
-    protected _onPointerDown = (event: PointerEvent) => {
-        this._drag = [event.clientX, event.clientY]
-        this._canvas.setPointerCapture(event.pointerId)
-    }
-
-    protected _onPointerMove = (event: PointerEvent) => {
-        if (!this._drag) {
-            return
-        }
-        // Both signs follow the screen-x sign of the view matrix: with the negated screen-x row, the
-        // head must turn towards the pointer, not away from it.
-        this.yaw = this._yaw - (event.clientX - this._drag[0])*DRAG_SPEED
-        this.pitch = this._pitch - (event.clientY - this._drag[1])*DRAG_SPEED
-        this._drag = [event.clientX, event.clientY]
-        this.render()
-    }
-
-    protected _onPointerUp = (event: PointerEvent) => {
-        this._drag = null
-        if (this._canvas.hasPointerCapture(event.pointerId)) {
-            this._canvas.releasePointerCapture(event.pointerId)
-        }
-    }
-
-    /**
-     * The model-view matrix, column-major.
-     *
-     * Two independent sign constraints, easy to conflate:
-     * 1. Depth must increase away from the viewer, because `gl.LESS` keeps the smaller z. Backwards, the far surface
-     *    is drawn and the head reads as rotating the wrong way.
-     * 2. The 3x3 part must have determinant -1, not +1, for the handedness reason in the class docstring.
-     */
-    protected _viewMatrix () {
-        const cy = Math.cos(this._yaw), sy = Math.sin(this._yaw)
-        const cp = Math.cos(this._pitch), sp = Math.sin(this._pitch)
-        return new Float32Array([
-            -cy, -sy*sp,  sy*cp, 0,
-            -sy,  cy*sp, -cy*cp, 0,
-              0,     cp,     sp, 0,
-              0,      0,      0, 1,
-        ])
-    }
-
-    /** Release the WebGL resources and stop listening for pointer events. */
-    destroy () {
-        this._canvas.removeEventListener('pointerdown', this._onPointerDown)
-        this._canvas.removeEventListener('pointermove', this._onPointerMove)
-        this._canvas.removeEventListener('pointerup', this._onPointerUp)
-        this._canvas.removeEventListener('pointercancel', this._onPointerUp)
-        const gl = this._context
-        if (!gl) {
-            return
-        }
-        for (const buffer of [
-            this._colorBuffer, this._electrodeBuffer, this._indexBuffer, this._lineBuffer,
-            this._normalBuffer, this._occlusionBuffer, this._positionBuffer,
-        ]) {
-            if (buffer) {
-                gl.deleteBuffer(buffer)
-            }
-        }
-        if (this._program) {
-            gl.deleteProgram(this._program)
-        }
-        this._context = null
-        this._program = null
-    }
-
-    /** Restore the default camera orientation. */
-    resetView () {
-        this._yaw = DEFAULT_YAW
-        this._pitch = DEFAULT_PITCH
-    }
-
-    /**
-     * Draw one frame from the currently uploaded colours, contours and markers.
-     */
-    render () {
-        const gl = this._context
-        const program = this._program
-        if (!gl || !program) {
-            return
-        }
-        const uniform = (name: string) => gl.getUniformLocation(program, name)
-        gl.viewport(0, 0, this._canvas.width, this._canvas.height)
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-        gl.uniformMatrix4fv(uniform('uMV'), false, this._viewMatrix())
-        gl.uniform3fv(uniform('uLight'), this._options.light)
-        gl.uniform3fv(uniform('uShade'), this._options.shade)
-        gl.uniform1f(uniform('uAO'), this._options.occlusion)
-        gl.uniform1f(uniform('uPointSize'), 1)
-        gl.uniform1f(uniform('uFlat'), 0)
-        // Only the mesh is biased, so everything drawn afterwards sits in front of it.
-        gl.uniform1f(uniform('uZBias'), DEPTH_BIAS)
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._indexBuffer)
-        gl.drawElements(gl.TRIANGLES, this._map.triangles.length, gl.UNSIGNED_SHORT, 0)
-        gl.uniform1f(uniform('uZBias'), 0)
-        gl.uniform1f(uniform('uFlat'), 1)
-        this._renderOverlay(this._lineVertices, gl.LINES, this._options.contourColor, 1)
-        this._renderElectrodes()
-        this._restoreMeshAttributes()
     }
 
     /** Draw the electrode markers, the selected ones highlighted. */
@@ -506,6 +428,85 @@ export default class ScalpFieldRenderer {
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
             gl.vertexAttribPointer(gl.getAttribLocation(this._program, attribute), size, gl.FLOAT, false, 0, 0)
         }
+    }
+
+    /**
+     * The model-view matrix, column-major.
+     *
+     * Two independent sign constraints, easy to conflate:
+     * 1. Depth must increase away from the viewer, because `gl.LESS` keeps the smaller z. Backwards, the far surface
+     *    is drawn and the head reads as rotating the wrong way.
+     * 2. The 3x3 part must have determinant -1, not +1, for the handedness reason in the class docstring.
+     */
+    protected _viewMatrix () {
+        const cy = Math.cos(this._yaw), sy = Math.sin(this._yaw)
+        const cp = Math.cos(this._pitch), sp = Math.sin(this._pitch)
+        return new Float32Array([
+            -cy, -sy*sp,  sy*cp, 0,
+            -sy,  cy*sp, -cy*cp, 0,
+              0,     cp,     sp, 0,
+              0,      0,      0, 1,
+        ])
+    }
+
+    /** Release the WebGL resources and stop listening for pointer events. */
+    destroy () {
+        this._canvas.removeEventListener('pointerdown', this._onPointerDown)
+        this._canvas.removeEventListener('pointermove', this._onPointerMove)
+        this._canvas.removeEventListener('pointerup', this._onPointerUp)
+        this._canvas.removeEventListener('pointercancel', this._onPointerUp)
+        const gl = this._context
+        if (!gl) {
+            return
+        }
+        for (const buffer of [
+            this._colorBuffer, this._electrodeBuffer, this._indexBuffer, this._lineBuffer,
+            this._normalBuffer, this._occlusionBuffer, this._positionBuffer,
+        ]) {
+            if (buffer) {
+                gl.deleteBuffer(buffer)
+            }
+        }
+        if (this._program) {
+            gl.deleteProgram(this._program)
+        }
+        this._context = null
+        this._program = null
+    }
+
+    /**
+     * Draw one frame from the currently uploaded colours, contours and markers.
+     */
+    render () {
+        const gl = this._context
+        const program = this._program
+        if (!gl || !program) {
+            return
+        }
+        const uniform = (name: string) => gl.getUniformLocation(program, name)
+        gl.viewport(0, 0, this._canvas.width, this._canvas.height)
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+        gl.uniformMatrix4fv(uniform('uMV'), false, this._viewMatrix())
+        gl.uniform3fv(uniform('uLight'), this._options.light)
+        gl.uniform3fv(uniform('uShade'), this._options.shade)
+        gl.uniform1f(uniform('uAO'), this._options.occlusion)
+        gl.uniform1f(uniform('uPointSize'), 1)
+        gl.uniform1f(uniform('uFlat'), 0)
+        // Only the mesh is biased, so everything drawn afterwards sits in front of it.
+        gl.uniform1f(uniform('uZBias'), DEPTH_BIAS)
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._indexBuffer)
+        gl.drawElements(gl.TRIANGLES, this._map.triangles.length, gl.UNSIGNED_SHORT, 0)
+        gl.uniform1f(uniform('uZBias'), 0)
+        gl.uniform1f(uniform('uFlat'), 1)
+        this._renderOverlay(this._lineVertices, gl.LINES, this._options.contourColor, 1)
+        this._renderElectrodes()
+        this._restoreMeshAttributes()
+    }
+
+    /** Restore the default camera orientation. */
+    resetView () {
+        this._yaw = DEFAULT_YAW
+        this._pitch = DEFAULT_PITCH
     }
 
     /**
