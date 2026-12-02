@@ -39,7 +39,7 @@ export default defineComponent({
         const context = useBiosignalContext(store, 'PlotYAxis')
         // Visible channels in resource is a computed property and isn't automatically reactive. We need to save a
         // reactive reference to it.
-        const visibleChannels = ref(context.RESOURCE.visibleChannels.filter(c => !c.isOriginal))
+        const visibleChannels = ref(context.RESOURCE.visibleChannels.filter(c => !c.variantOf))
         // Per-row label override. Populated only when the active montage is a cascade — every row
         // points at the same source channel, so the channel's own label repeats N times and a
         // recording-time tag per row is the only useful identifier. Recomputed on viewStart change
@@ -121,7 +121,7 @@ export default defineComponent({
         },
         resizeElements (initial = false) {
             let i = 0
-            for (const chan of this.RESOURCE.visibleChannels.filter(c => !c.isOriginal)) {
+            for (const chan of this.RESOURCE.visibleChannels.filter(c => !c.variantOf)) {
                 const label = this.labels.children[i] as HTMLDivElement
                 if (label) {
                     const defaultOffset = ((i + 1)/(this.visibleChannels.length + 1))
@@ -148,7 +148,7 @@ export default defineComponent({
     mounted () {
         // Listen to montage changes
         this.RESOURCE.onPropertyChange('activeMontage', () => {
-            this.visibleChannels = this.RESOURCE.visibleChannels.filter(c => !c.isOriginal)
+            this.visibleChannels = this.RESOURCE.visibleChannels.filter(c => !c.variantOf)
             this.updateRowLabels()
             requestAnimationFrame(() =>
                 this.resizeElements()

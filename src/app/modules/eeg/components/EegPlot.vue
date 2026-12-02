@@ -308,9 +308,9 @@ export default defineComponent({
             const useRaw = !this.RESOURCE.activeMontage
             if (useRaw) {
                 // Raw montage needs the number of visible channels as a reference for offset calculation.
-                // _orig overlay channels share a row with their primary and must not be counted.
+                // A kept variant shares the row of its channel and is not counted.
                 for (const chan of channels) {
-                    if (shouldDisplayChannel(chan, useRaw, this.SETTINGS) && !chan.isOriginal) {
+                    if (shouldDisplayChannel(chan, useRaw, this.SETTINGS) && !chan.variantOf) {
                         this.visibleChannels++
                     }
                 }
@@ -355,12 +355,11 @@ export default defineComponent({
                     this.viewRange
                 )
                 line.range = traceRange(chan)
-                if (chan.isOriginal) {
-                    // Use reduced opacity only when the primary (corrected) channel is also
-                    // visible — if only the original signal is shown, use full opacity.
-                    const primaryName = chan.name?.replace(/_orig$/, '')
-                    const primaryVisible = primaryName && (channels as BiosignalChannel[]).some(
-                        c => !c.isOriginal && c.name === primaryName && shouldDisplayChannel(c, useRaw, this.SETTINGS)
+                if (chan.variantOf) {
+                    // A kept variant is drawn at reduced opacity over its channel, and at full opacity when that
+                    // channel is not shown.
+                    const primaryVisible = (channels as BiosignalChannel[]).some(
+                        c => !c.variantOf && c.name === chan.variantOf && shouldDisplayChannel(c, useRaw, this.SETTINGS)
                     )
                     if (primaryVisible) {
                         line.opacity = 0.5
