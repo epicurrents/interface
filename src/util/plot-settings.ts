@@ -18,6 +18,12 @@ export type ModulePlotSettings = {
 /** A trace width in CSS pixels, as one value or as a value per channel type with an optional `default`. */
 export type TraceWidthSetting = number | { [type: string]: number }
 
+/**
+ * The event dispatched on the application state when the WebGL plot has lost its context for good, at which the
+ * renderer `auto` has come to mean the canvas plot.
+ */
+export const WEBGL_PLOT_LOST_EVENT = 'webgl-plot-lost'
+
 const RENDERERS = ['auto', 'canvas', 'webgl'] as const
 
 /** `width` where it is a width a line can have, and one pixel otherwise. */

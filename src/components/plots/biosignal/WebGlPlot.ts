@@ -54,13 +54,16 @@ export default class WebGlPlot implements BiosignalPlot {
     protected _background: BiosignalPlotColor
     protected _canvas: HTMLCanvasElement
     protected _context: WebGLRenderingContext | null = null
+    /** Called when the plot has lost its context and the browser gives no new one. */
+    protected _contextFailureHandler: (() => void) | null = null
 
     /**
      * Take a new canvas and context in place of a lost one, with the same container, configuration and traces, and
      * draw the traces again. Chrome keeps a limited number of live WebGL contexts per renderer process and drops the
      * oldest for every one over, which is this plot's once a page framed beside it creates enough of its own, and it
      * never gives a context dropped that way back. Left alone, the plot stays blank and Chrome marks the canvas dead
-     * the next time it is drawn on.
+     * the next time it is drawn on. Where the browser gives no new context either, the plot keeps its traces, draws
+     * nothing and calls the context failure handler.
      */
     protected _handleContextLost = (event: Event) => {
         event.preventDefault()
@@ -71,6 +74,10 @@ export default class WebGlPlot implements BiosignalPlot {
         const container = this._canvas.parentElement as HTMLDivElement | null
         const traces = this._traces
         this._createContext(this._params ?? undefined)
+        if (!this._context) {
+            this._contextFailureHandler?.()
+            return
+        }
         this._traces = []
         if (container) {
             this.addTo(container)
@@ -330,7 +337,10 @@ export default class WebGlPlot implements BiosignalPlot {
 
     clearAll () {
         this._traces = []
-        this.clearCanvas()
+        // A plot without a context has nothing drawn to clear.
+        if (this._context) {
+            this.clearCanvas()
+        }
     }
 
     clearCanvas () {
@@ -339,6 +349,15 @@ export default class WebGlPlot implements BiosignalPlot {
             return
         }
         this._context.clear(this._context.COLOR_BUFFER_BIT)
+    }
+
+    /**
+     * Set the function to call when the plot has lost its WebGL context and the browser gives no new one, after
+     * which `isAvailable()` answers false and the plot draws nothing.
+     * @param handler - The function to call, or null to call none.
+     */
+    onContextFailure (handler: (() => void) | null) {
+        this._contextFailureHandler = handler
     }
 
     recreate (config: WebGlPlotConfig) {

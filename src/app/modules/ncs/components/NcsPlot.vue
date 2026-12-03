@@ -44,6 +44,7 @@ import { PointerInteraction } from "#types/interface"
 import { useNcsContext } from "#app/modules/ncs"
 import {
     NO_POINTER_BUTTON_DOWN,
+    WEBGL_PLOT_LOST_EVENT,
     modulePlotRenderer,
     resolveDisplayPolarity,
     steppedSensitivity,
@@ -842,6 +843,8 @@ export default defineComponent({
         this.addPropertyChangeHandler(`${this.SCOPE}.antialiasing`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.displayPolarity`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.plotRenderer`, this.reloadPlot)
+        // With the WebGL plot lost for good, the automatic renderer names the canvas plot.
+        this.$store.state.addEventListener(WEBGL_PLOT_LOST_EVENT, this.refreshTraces, this.ID)
         this.addPropertyChangeHandler(`${this.SCOPE}.trace`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.epochMode`, this.refreshTraces)
         // Trigger element resize in parent component once this component is done loading
@@ -901,6 +904,7 @@ export default defineComponent({
         this.cancelPointerEventHandlers('drag')
         // Remove property update handlers
         this.RESOURCE.removeAllEventListeners(this.ID)
+        this.$store.state.removeEventListener(WEBGL_PLOT_LOST_EVENT, this.refreshTraces, this.ID)
         // Remove key press handlers
         window.removeEventListener('keyup', this.handleKeyup, false)
         // Unsubscribe from store

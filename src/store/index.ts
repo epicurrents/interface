@@ -36,7 +36,7 @@ import type { ModuleConfiguration } from '#types/globals'
 import { loadAsyncComponent } from "../util"
 import { registerModuleProperties, type ModulePropertyRegistry } from "#config/properties"
 import { biosignalPlotProvider } from "./biosignalPlots"
-import { modulePlotRenderer, type ModulePlotSettings } from "#util"
+import { modulePlotRenderer, type ModulePlotSettings, WEBGL_PLOT_LOST_EVENT } from "#util"
 import { loadUserSettings as fetchUserSettings } from "./userSettings"
 import { nullPromise, safeObjectFrom } from "@epicurrents/core/util"
 
@@ -266,7 +266,10 @@ export default class AppStore implements InterfaceStoreManager {
         const getters: GetterTree<State, State> & Getters = {
             getBiosignalPlot: () => (renderer?: BiosignalPlotRenderer) => {
                 if (!this.biosignalPlot) {
-                    this.biosignalPlot = biosignalPlotProvider(this.runtime!.APP.plots)
+                    this.biosignalPlot = biosignalPlotProvider(this.runtime!.APP.plots, () => {
+                        // The state carries the loss to whoever holds the WebGL plot.
+                        this.runtime?.dispatchEvent(WEBGL_PLOT_LOST_EVENT)
+                    })
                 }
                 if (renderer) {
                     return this.biosignalPlot(renderer)
