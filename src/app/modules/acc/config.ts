@@ -264,6 +264,7 @@ export const settings = safeObjectFrom({
     // when no active montage carries its own `pageLength`. Mirrors the
     // timebase default so ArrowLeft / ArrowRight with shift moves one page.
     pageLength: 20,
+    plotRenderer: 'auto',
     selectionBound: {
         color: [0.5, 0, 0.5, 0.25] as SettingsColor,
         style: 'dashed',

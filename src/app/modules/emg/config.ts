@@ -453,6 +453,7 @@ export const settings: EmgInterfaceSettings = safeObjectFrom({
     },
     notchDefaultFrequency: 50,
     pageLength: 0, // Not used in EMG.
+    plotRenderer: 'auto',
     scale: {
         availableValues: [-9, -6, -3, -2, -1, 0, 1, 2, 3, 6, 9],
         default: 0,

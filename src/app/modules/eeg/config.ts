@@ -963,6 +963,7 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
     },
     notchDefaultFrequency: 50,
     pageLength: 10,
+    plotRenderer: 'auto',
     scale: {
         availableValues: [-9, -6, -3, -2, -1, 0, 1, 2, 3, 6, 9],
         default: 0,

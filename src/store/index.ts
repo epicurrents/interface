@@ -36,6 +36,7 @@ import type { ModuleConfiguration } from '#types/globals'
 import { loadAsyncComponent } from "../util"
 import { registerModuleProperties, type ModulePropertyRegistry } from "#config/properties"
 import { biosignalPlotProvider } from "./biosignalPlots"
+import { modulePlotRenderer, type ModulePlotSettings } from "#util"
 import { loadUserSettings as fetchUserSettings } from "./userSettings"
 import { nullPromise, safeObjectFrom } from "@epicurrents/core/util"
 
@@ -263,11 +264,17 @@ export default class AppStore implements InterfaceStoreManager {
             })
         }
         const getters: GetterTree<State, State> & Getters = {
-            getBiosignalPlot: () => {
+            getBiosignalPlot: () => (renderer?: BiosignalPlotRenderer) => {
                 if (!this.biosignalPlot) {
                     this.biosignalPlot = biosignalPlotProvider(this.runtime!.APP.plots)
                 }
-                return this.biosignalPlot
+                if (renderer) {
+                    return this.biosignalPlot(renderer)
+                }
+                // Asked for without a renderer, the plot is the one the active resource's module draws on.
+                const modality = appGetters.getActiveResource(this.store.state)()?.modality
+                const settings = modality ? this.store.state.INTERFACE.modules.get(modality)?.settings : undefined
+                return this.biosignalPlot(modulePlotRenderer(settings as ModulePlotSettings | undefined))
             },
             // Resolve the component for an explicit `modality` when given, falling back to the
             // active resource's modality. The caller (checkActiveResources) keys the result by

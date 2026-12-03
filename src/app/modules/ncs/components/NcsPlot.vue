@@ -34,7 +34,7 @@
 /**
  * EMG recording plot.
  */
-import { defineComponent, PropType, Ref, ref } from "vue"
+import { defineComponent, PropType, Ref, ref, toRaw } from "vue"
 import { T } from "#i18n"
 import type { BiosignalChannel, MontageChannel, SettingsColor } from "@epicurrents/core/types"
 import { useStore } from "vuex"
@@ -42,7 +42,13 @@ import { settingsColorToRgba, shouldDisplayChannel } from "@epicurrents/core/uti
 import { NUMERIC_ERROR_VALUE } from "@epicurrents/core/util"
 import { PointerInteraction } from "#types/interface"
 import { useNcsContext } from "#app/modules/ncs"
-import { NO_POINTER_BUTTON_DOWN, resolveDisplayPolarity, steppedSensitivity } from "#util"
+import {
+    NO_POINTER_BUTTON_DOWN,
+    modulePlotRenderer,
+    resolveDisplayPolarity,
+    steppedSensitivity,
+    traceWidthFor,
+} from "#util"
 import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
@@ -246,7 +252,13 @@ export default defineComponent({
          */
         refreshTraces () {
             this.$nextTick(() => {
-                this.addTraces()
+                // A trace width can name another plot, which is taken by drawing the plot anew.
+                const signalPlot = this.$store.getters.getBiosignalPlot(modulePlotRenderer(this.SETTINGS))
+                if (this.signalPlot && toRaw(this.signalPlot) !== signalPlot) {
+                    this.drawPlot()
+                } else {
+                    this.addTraces()
+                }
             })
         },
         addTraces () {
@@ -291,6 +303,7 @@ export default defineComponent({
                     scale,
                     chan.offset?.baseline || 0
                 )
+                line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 this.signalPlot.addChannel(line)
             }
             this.updateTraces()
@@ -316,7 +329,12 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.signalPlot = this.$store.getters.getBiosignalPlot()
+            const signalPlot = this.$store.getters.getBiosignalPlot(modulePlotRenderer(this.SETTINGS))
+            if (this.signalPlot && toRaw(this.signalPlot) !== signalPlot) {
+                // The traces are built anew on the plot the settings name, so the plot held until now is emptied.
+                this.signalPlot.clearAll()
+            }
+            this.signalPlot = signalPlot
             // Use absolute width
             this.signalPlot.resetWidth()
             // Give pixels per uV as a reference to WebGLPlot.
@@ -823,6 +841,7 @@ export default defineComponent({
         // Reload the plot or refresh its traces when the settings governing either change.
         this.addPropertyChangeHandler(`${this.SCOPE}.antialiasing`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.displayPolarity`, this.refreshTraces)
+        this.addPropertyChangeHandler(`${this.SCOPE}.plotRenderer`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.trace`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.epochMode`, this.refreshTraces)
         // Trigger element resize in parent component once this component is done loading

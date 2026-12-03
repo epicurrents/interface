@@ -17,7 +17,7 @@ import type {
 } from "@epicurrents/core/types"
 import { AppModuleSettings } from "#app/modules/app"
 import type { ControlElement, SupportedView } from './interface'
-import { BiosignalPlot, PlotLineStyles } from './plot'
+import { BiosignalPlot, BiosignalPlotRenderer, PlotLineStyles } from './plot'
 
 /** Application view properties. */
 export type ApplicationView = {
@@ -226,6 +226,11 @@ export type CommonBiosignalInterfaceSettings = CommonInterfaceSettings & Channel
     minSignalSelection: number
     /** The default length of one page when browsing forward or backward. */
     pageLength: number
+    /**
+     * The renderer of the plot the module's traces are drawn on. `auto` is the canvas plot where any trace is wider
+     * than one pixel, which the WebGL plot cannot draw.
+     */
+    plotRenderer: BiosignalPlotRenderer
     /** Scale to apply to a signal's amplitude as an exponent of 10. */
     scale: {
         availableValues: number[]
@@ -336,7 +341,10 @@ export type CommonBiosignalInterfaceSettings = CommonInterfaceSettings & Channel
         }
         /** Trace theme. */
         theme: string
-        /** Width of the trace line as a single value or a mapping of channel types to widths. */
+        /**
+         * Width of the trace line in CSS pixels, as a single value or a mapping of channel types to widths with an
+         * optional `default`. The WebGL plot draws every trace one pixel wide.
+         */
         width: number | { [key: string]: number }
     }
 }

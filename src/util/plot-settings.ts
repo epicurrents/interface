@@ -1,0 +1,56 @@
+/**
+ * How the settings of a biosignal module name the plot it draws on and the width of its traces.
+ * @package    epicurrents/interface
+ * @copyright  2026 Sampsa Lohi
+ * @license    Apache-2.0
+ */
+
+import type { BiosignalPlotRenderer } from '#types/plot'
+
+/** The settings of a biosignal module that choose its plot. */
+export type ModulePlotSettings = {
+    plotRenderer?: BiosignalPlotRenderer
+    trace?: {
+        width?: TraceWidthSetting
+    }
+}
+
+/** A trace width in CSS pixels, as one value or as a value per channel type with an optional `default`. */
+export type TraceWidthSetting = number | { [type: string]: number }
+
+const RENDERERS = ['auto', 'canvas', 'webgl'] as const
+
+/** `width` where it is a width a line can have, and one pixel otherwise. */
+const validWidth = (width: unknown) => typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : 1
+
+/**
+ * The renderer to ask a plot of for a module with `settings`: its `plotRenderer`, except that `auto` with any trace
+ * wider than one pixel is `canvas`, since the WebGL plot draws every line one pixel wide. A renderer named in the
+ * settings stands whatever the width, and a missing or unknown one is `auto`.
+ * @param settings - The module's settings, of which `plotRenderer` and `trace.width` are read.
+ */
+export const modulePlotRenderer = (settings?: ModulePlotSettings | null): BiosignalPlotRenderer => {
+    const renderer = RENDERERS.find(name => name === settings?.plotRenderer) ?? 'auto'
+    if (renderer !== 'auto') {
+        return renderer
+    }
+    const width = settings?.trace?.width
+    const widest = width !== null && typeof width === 'object'
+                 ? Math.max(1, ...Object.values(width).map(validWidth))
+                 : validWidth(width)
+    return widest > 1 ? 'canvas' : 'auto'
+}
+
+/**
+ * The width, in CSS pixels, of a trace of a channel of `type` under the setting `width`: the setting itself where
+ * it is one value, and otherwise its value for the type, then its `default`. One pixel where none of them is a
+ * width.
+ * @param width - The module's `trace.width` setting.
+ * @param type - Type of the channel the trace draws.
+ */
+export const traceWidthFor = (width: TraceWidthSetting | null | undefined, type?: string) => {
+    if (width !== null && typeof width === 'object') {
+        return validWidth((type ? width[type] : undefined) ?? width.default)
+    }
+    return validWidth(width)
+}

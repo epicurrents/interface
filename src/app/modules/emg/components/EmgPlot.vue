@@ -21,7 +21,7 @@
 /**
  * EMG recording plot.
  */
-import { defineComponent, PropType, reactive, Ref, ref } from "vue"
+import { defineComponent, PropType, reactive, Ref, ref, toRaw } from "vue"
 import { T } from "#i18n"
 import type {
     BiosignalCascadeMontage,
@@ -38,7 +38,13 @@ import { PointerInteraction } from "#types/interface"
 import { useEmgContext } from "#app/modules/emg"
 import { EmgNavigationKey } from "../types"
 import { rowSpans, stackStart, sweepPage, sweepRange } from "../sweep"
-import { NO_POINTER_BUTTON_DOWN, resolveDisplayPolarity, steppedSensitivity } from "#util"
+import {
+    NO_POINTER_BUTTON_DOWN,
+    modulePlotRenderer,
+    resolveDisplayPolarity,
+    steppedSensitivity,
+    traceWidthFor,
+} from "#util"
 import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
@@ -306,7 +312,13 @@ export default defineComponent({
          */
         refreshTraces () {
             this.$nextTick(() => {
-                this.addTraces()
+                // A trace width can name another plot, which is taken by drawing the plot anew.
+                const signalPlot = this.$store.getters.getBiosignalPlot(modulePlotRenderer(this.SETTINGS))
+                if (this.signalPlot && toRaw(this.signalPlot) !== signalPlot) {
+                    this.drawPlot()
+                } else {
+                    this.addTraces()
+                }
             })
         },
         /**
@@ -336,6 +348,7 @@ export default defineComponent({
                     chan.scale || 0,
                     chan.offset?.baseline || 0
                 )
+                line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 // Nothing is drawn until the stack is read, rather than a flat line at every row.
                 line.setData(new Float32Array(0))
                 this.signalPlot!.addChannel(line)
@@ -399,6 +412,7 @@ export default defineComponent({
                     scale,
                     chan.offset?.baseline || 0
                 )
+                line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 // Nothing is drawn until the signal is read, rather than a flat line.
                 line.setData(new Float32Array(0))
                 this.signalPlot.addChannel(line)
@@ -426,7 +440,12 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.signalPlot = this.$store.getters.getBiosignalPlot()
+            const signalPlot = this.$store.getters.getBiosignalPlot(modulePlotRenderer(this.SETTINGS))
+            if (this.signalPlot && toRaw(this.signalPlot) !== signalPlot) {
+                // The traces are built anew on the plot the settings name, so the plot held until now is emptied.
+                this.signalPlot.clearAll()
+            }
+            this.signalPlot = signalPlot
             // Use absolute width
             this.signalPlot.resetWidth()
             // Give pixels per uV as a reference to WebGLPlot.
@@ -1179,6 +1198,7 @@ export default defineComponent({
         // Reload the plot or refresh its traces when the settings governing either change.
         this.addPropertyChangeHandler(`${this.SCOPE}.antialiasing`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.displayPolarity`, this.refreshTraces)
+        this.addPropertyChangeHandler(`${this.SCOPE}.plotRenderer`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.trace`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.epochMode`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.cascade.sweep`, this.refreshTraces)

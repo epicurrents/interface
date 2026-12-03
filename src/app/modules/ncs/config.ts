@@ -89,6 +89,27 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
                 width: '3em',
             },
             {
+                component: 'settings-dropdown',
+                options: [
+                    { label: 'Automatic', value: 'auto' },
+                    { label: 'WebGL (fast, every trace one pixel wide)', value: 'webgl' },
+                    { label: '2D canvas (slower, traces of any width)', value: 'canvas' },
+                ],
+                setting: 'ncs.plotRenderer',
+                text: 'How NCS traces are drawn.',
+                type: 'setting',
+                width: '60%',
+            },
+            {
+                component: 'settings-number',
+                setting: 'ncs.trace.width',
+                min: 1,
+                max: 5,
+                text: 'Width of the NCS traces in pixels (above one, automatic drawing uses the 2D canvas).',
+                type: 'setting',
+                width: '3.25em',
+            },
+            {
                 text: 'Color options',
                 type: 'subtitle',
                 info: 'Select the color of the NCS traces.',
@@ -246,7 +267,9 @@ export const settings: NcsInterfaceSettings = safeObjectFrom({
         'isoelLine.color': String,
         'isoelLine.show': Boolean,
         'isoelLine.width': Number,
+        'plotRenderer': String,
         'trace.color': String,
+        'trace.width': Number,
         'useMemoryManager': Boolean,
     },
     annotations: {
@@ -393,6 +416,7 @@ export const settings: NcsInterfaceSettings = safeObjectFrom({
     },
     notchDefaultFrequency: 50,
     pageLength: 0, // Not used in EMG.
+    plotRenderer: 'auto',
     scale: {
         availableValues: [-9, -6, -3, -2, -1, 0, 1, 2, 3, 6, 9],
         default: 0,

@@ -52,6 +52,8 @@ Signal rendering uses two strategies:
 
 The store getter `getBiosignalPlot(renderer)` chooses between them ([src/store/biosignalPlots.ts](src/store/biosignalPlots.ts)). It keeps one plot per renderer in `APP.plots`, the WebGL plot under `biosignal` and the canvas plot under `biosignal-canvas`, each created when first asked for. `auto`, the default, is the WebGL plot where `WebGlPlot.isAvailable()` and the canvas plot otherwise; the first time it is the canvas plot, one warning is logged with `announce`, so the user is told once that drawing is slower. `webgl` and `canvas` are answered as asked, so `webgl` without WebGL is a blank plot.
 
+A biosignal module names its renderer in its settings: `plotRenderer` (`auto` by default) and `trace.width`, in CSS pixels, as one value or a value per channel type. `modulePlotRenderer(settings)` in [src/util/plot-settings.ts](src/util/plot-settings.ts) turns the two into the renderer to ask for, which is `canvas` where the renderer is `auto` and any trace is wider than one pixel, since the WebGL plot draws every line one pixel wide; `traceWidthFor(width, type)` answers the width of one trace. A plot component takes its plot with `getBiosignalPlot(modulePlotRenderer(this.SETTINGS))` in `drawPlot()` and sets each trace's `width` in `addTraces()`. A change of `plotRenderer`, or of a trace width that names the other plot, redraws the plot on the one now named and empties the one held before. Called with no argument, the getter answers the plot of the active resource's module, which is how a tool reads the traces on screen. Only the NCS settings view offers the two settings; the other modules take them from their configuration.
+
 ---
 
 ## What `createEpicurrentsApp` owns at the document level
@@ -103,7 +105,7 @@ Interface-specific properties are added directly to `runtime.APP` via `Object.as
 **Getters:**
 | Getter | Returns |
 |---|---|
-| `getBiosignalPlot` | Answers the plot of the renderer asked for (`auto` by default), creating it on first call and keeping it in `APP.plots` |
+| `getBiosignalPlot` | Answers the plot of the renderer asked for, or of the active resource's module when none is named, creating it on first call and keeping it in `APP.plots` |
 | `getResourceViewer` | Returns `resourceMod.getViewerComponent` for the active resource's modality |
 | `getResourceControls` | Same pattern for controls component |
 | `getResourceFooter` | Same pattern for footer component |
@@ -185,7 +187,7 @@ Source: [src/app/modules/eeg/components/EegPlot.vue](src/app/modules/eeg/compone
 **Signal data flow:**
 1. `mounted()` hooks `RESOURCE.onPropertyChange('signalCacheStatus', checkCacheState)` to know when data is ready
 2. Once `viewDataAvailable = true`, calls `drawPlot()`:
-   - Gets the plot via `$store.getters.getBiosignalPlot()` (one shared instance per renderer)
+   - Gets the plot via `$store.getters.getBiosignalPlot(modulePlotRenderer(this.SETTINGS))` (one shared instance per renderer)
    - Sets `pxPerSensRefUnit = screenPPI / 2.54` (px per cm, for μV/cm sensitivity display)
    - Calls `signalPlot.addTo(this.plot)` to mount canvas
 3. `addTraces()`: iterates `RESOURCE.activeMontage.channels` (or raw channels), creates one `PlotTrace` per visible channel with color (laterality-aware: L=sin, R=dex, Z=mid), sensitivity, polarity, scale, baseline offset. Calls `signalPlot.addChannel(trace)`.
