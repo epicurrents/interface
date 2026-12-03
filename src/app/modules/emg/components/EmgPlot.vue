@@ -44,6 +44,7 @@ import {
     modulePlotRenderer,
     resolveDisplayPolarity,
     steppedSensitivity,
+    traceColumnsFor,
     traceWidthFor,
 } from "#util"
 import type {
@@ -332,10 +333,13 @@ export default defineComponent({
             }
             this.signalPlot.clearAll()
             this.visibleChannels = 0
+            const columns = traceColumnsFor(this.SETTINGS, this.plot.offsetWidth, window.devicePixelRatio)
+            // A trace reduced to pixel columns reads every datapoint.
+            const factor = columns ? 1 : this.downSampleFactor
             const makeRows = () => cascade.channels.map((chan) => {
                 const [r, g, b, a] = this.SETTINGS.trace.color as SettingsColor
                 const dispPol = resolveDisplayPolarity(chan.displayPolarity, this.SETTINGS.displayPolarity, 'up')
-                const sigLen = this.viewRange*chan.samplingRate/this.downSampleFactor
+                const sigLen = this.viewRange*chan.samplingRate/factor
                 const samplesPerPx = Math.floor(sigLen)/this.plot.offsetWidth
                 const line = new PlotTrace(
                     this.signalPlot!,
@@ -344,10 +348,12 @@ export default defineComponent({
                     chan.sensitivity || this.RESOURCE.sensitivity,
                     chan.samplingRate,
                     samplesPerPx,
-                    this.downSampleFactor,
+                    factor,
                     dispPol,
                     chan.scale || 0,
-                    chan.offset?.baseline || 0
+                    chan.offset?.baseline || 0,
+                    0,
+                    columns
                 )
                 line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 // Nothing is drawn until the stack is read, rather than a flat line at every row.
@@ -377,6 +383,9 @@ export default defineComponent({
             // Clear possible pre-existing traces
             this.signalPlot.clearAll()
             this.visibleChannels = 0
+            const columns = traceColumnsFor(this.SETTINGS, this.plot.offsetWidth, window.devicePixelRatio)
+            // A trace reduced to pixel columns reads every datapoint.
+            const factor = columns ? 1 : this.downSampleFactor
             // Either use montage configuration or raw configuration
             const channels = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
             const useRaw = !this.RESOURCE.activeMontage
@@ -398,8 +407,8 @@ export default defineComponent({
                 const dispPol = resolveDisplayPolarity(chan.displayPolarity, this.SETTINGS.displayPolarity, 'up')
                 const sensitivity = chan.sensitivity || this.RESOURCE.sensitivity
                 const scale = chan.scale || 0
-                const sigLen = this.viewRange*chan.samplingRate/this.downSampleFactor
-                const samplesPerPx = Math.floor(this.viewRange*chan.samplingRate/this.downSampleFactor)
+                const sigLen = this.viewRange*chan.samplingRate/factor
+                const samplesPerPx = Math.floor(this.viewRange*chan.samplingRate/factor)
                                      / this.plot.offsetWidth
                 const line = new PlotTrace(
                     this.signalPlot,
@@ -408,10 +417,12 @@ export default defineComponent({
                     sensitivity,
                     chan.samplingRate,
                     samplesPerPx,
-                    this.downSampleFactor,
+                    factor,
                     dispPol,
                     scale,
-                    chan.offset?.baseline || 0
+                    chan.offset?.baseline || 0,
+                    0,
+                    columns
                 )
                 line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 // Nothing is drawn until the signal is read, rather than a flat line.
@@ -975,7 +986,7 @@ export default defineComponent({
                           ? Math.max(0, this.SETTINGS.cascade.eraseWidth)/100*rowLength
                           : 0
             const trace = sets.current.traces[0]
-            const pointsPerSec = trace.samplingRate/this.downSampleFactor
+            const pointsPerSec = trace.pointsPerSecond
             const written = Math.round(offset*pointsPerSec)
             const state = sweeping
                           ? `${viewStart}|${written}|${erase}|${sets.current.start}|${sets.previous.start}`
@@ -1048,7 +1059,7 @@ export default defineComponent({
                         const rowStart = setStart + i*(rowLength || 0)
                         const inRecording = Math.max(0, this.RESOURCE.totalDuration - rowStart)
                         const samples = Math.ceil(inRecording*(response.signals[i]?.samplingRate || 0) - 1e-6)
-                        line.setData(data.subarray(0, Math.min(data.length, samples)), this.downSampleFactor)
+                        line.setData(data.subarray(0, Math.min(data.length, samples)))
                     }
                     set.start = setStart
                     this.cascadeReveal = ''
@@ -1151,9 +1162,9 @@ export default defineComponent({
                     }
                     if (!response.signals[i]?.data.length) {
                         // Error response from worker, set all signals to zero
-                        line.setData(0, this.downSampleFactor)
+                        line.setData(0)
                     } else {
-                        line.setData(response.signals[i].data, this.downSampleFactor)
+                        line.setData(response.signals[i].data)
                     }
                     i++
                 }
@@ -1199,6 +1210,7 @@ export default defineComponent({
         // Reload the plot or refresh its traces when the settings governing either change.
         this.addPropertyChangeHandler(`${this.SCOPE}.antialiasing`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.displayPolarity`, this.refreshTraces)
+        this.addPropertyChangeHandler(`${this.SCOPE}.downsampleToPixels`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.plotRenderer`, this.reloadPlot)
         // With the WebGL plot lost for good, the automatic renderer names the canvas plot.
         this.$store.state.addEventListener(WEBGL_PLOT_LOST_EVENT, this.refreshTraces, this.ID)

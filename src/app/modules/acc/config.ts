@@ -65,6 +65,45 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
                 type: 'setting',
                 width: '5rem',
             },
+            {
+                text: 'Display options',
+                type: 'subtitle',
+                info: 'Alter the default appearance of accelerometry traces.',
+            },
+            {
+                component: 'settings-dropdown',
+                options: [
+                    { label: 'WebGL (fast, every trace one pixel wide)', value: 'auto' },
+                    { label: '2D canvas (slower, traces of any width)', value: 'canvas' },
+                ],
+                setting: 'acc.plotRenderer',
+                text: 'How accelerometry traces are drawn.',
+                type: 'setting',
+                width: '60%',
+            },
+            {
+                component: 'settings-number',
+                setting: 'acc.trace.width',
+                min: 0.5,
+                max: 5,
+                step: 0.5,
+                requires: {
+                    setting: 'acc.plotRenderer',
+                    value: 'canvas',
+                    otherwise: 1,
+                    tooltip: 'Only the 2D canvas draws traces of another width than one pixel.',
+                },
+                text: 'Width of the accelerometry traces in pixels.',
+                type: 'setting',
+                width: '5rem',
+            },
+            {
+                component: 'settings-checkbox',
+                setting: 'acc.downsampleToPixels',
+                text: 'Draw no more of a signal than the screen can show (faster on densely sampled views).',
+                type: 'setting',
+                width: '5rem',
+            },
         ],
         label: {
             full: 'Accelerometry',
@@ -90,6 +129,7 @@ export const settings = safeObjectFrom({
         'audioSynthesis': Boolean,
         'channelSpacing': Number,
         'displayPolarity': Number,
+        'downsampleToPixels': Boolean,
         'filters.highpass.default': Number,
         'filters.lowpass.default': Number,
         'grid.major.color': String,
@@ -101,7 +141,9 @@ export const settings = safeObjectFrom({
         'isoelLine.color': String,
         'isoelLine.show': Boolean,
         'isoelLine.width': Number,
+        'plotRenderer': String,
         'trace.color': String,
+        'trace.width': Number,
         'unloadOnClose': Boolean,
         'useMemoryManager': Boolean,
     },
@@ -156,6 +198,7 @@ export const settings = safeObjectFrom({
     },
     displayPolarity: 1,
     downsampleLimit: 250,
+    downsampleToPixels: true,
     filters: {
         highpass: {
             availableValues: [0, 0.1, 0.3, 0.5, 1, 2, 5],
@@ -264,7 +307,7 @@ export const settings = safeObjectFrom({
     // when no active montage carries its own `pageLength`. Mirrors the
     // timebase default so ArrowLeft / ArrowRight with shift moves one page.
     pageLength: 20,
-    plotRenderer: 'auto',
+    plotRenderer: 'canvas',
     selectionBound: {
         color: [0.5, 0, 0.5, 0.25] as SettingsColor,
         style: 'dashed',
@@ -373,9 +416,7 @@ export const settings = safeObjectFrom({
             color: [0, 0, 1, 0.075] as SettingsColor,
         },
         theme: 'default',
-        width: {
-            acc: 1,
-        },
+        width: 1,
     },
     viewport: {
         horizontalDivs: 10,

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { modulePlotRenderer, traceWidthFor } from '../src/util/plot-settings'
+import { modulePlotRenderer, traceColumnsFor, traceWidthFor } from '../src/util/plot-settings'
 import type { BiosignalPlotRenderer } from '../src/types/plot'
 
 describe('modulePlotRenderer', () => {
@@ -37,6 +37,25 @@ describe('modulePlotRenderer', () => {
     it('reads a width that is no width as one pixel', () => {
         expect(modulePlotRenderer({ trace: { width: NaN } })).toBe('auto')
         expect(modulePlotRenderer({ trace: { width: { eeg: -4 } } })).toBe('auto')
+    })
+})
+
+describe('traceColumnsFor', () => {
+    it('is the device pixels across the plot where the module downsamples to pixels', () => {
+        expect(traceColumnsFor({ downsampleToPixels: true }, 800)).toBe(800)
+        expect(traceColumnsFor({ downsampleToPixels: true }, 800.4, 2)).toBe(1601)
+    })
+
+    it('is zero where it does not, or where the plot has no width', () => {
+        expect(traceColumnsFor({ downsampleToPixels: false }, 800, 2)).toBe(0)
+        expect(traceColumnsFor({}, 800)).toBe(0)
+        expect(traceColumnsFor(null, 800)).toBe(0)
+        expect(traceColumnsFor({ downsampleToPixels: true }, 0)).toBe(0)
+    })
+
+    it('reads a pixel ratio that is no ratio as one', () => {
+        expect(traceColumnsFor({ downsampleToPixels: true }, 800, NaN)).toBe(800)
+        expect(traceColumnsFor({ downsampleToPixels: true }, 800, 0)).toBe(800)
     })
 })
 

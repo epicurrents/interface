@@ -139,7 +139,7 @@ export type BiosignalTrace = {
      * colour; a trace with colour segments is drawn in full.
      */
     drawSpan: [number, number] | null
-    /** Signal length, i.e. number of datapoints allocated for the trace. */
+    /** Number of vertices allocated for the trace. */
     length: number
     /** Offset from the bottom of the trace (zero line). */
     offset: number
@@ -154,6 +154,11 @@ export type BiosignalTrace = {
      * Traces with opacity < 1 are drawn first so they appear behind fully opaque traces.
      */
     opacity?: number
+    /**
+     * Vertices of the line per second of signal, by which a time is turned into a vertex index. Zero where the
+     * sampling rate is not known.
+     */
+    pointsPerSecond: number
     /** Display polarity of this channel. Range mode ignores it, since the range names its bottom and top. */
     polarity: -1 | 1
     /**
@@ -177,7 +182,8 @@ export type BiosignalTrace = {
      */
     xy: Float32Array
     /**
-     * Get the signal data set to this trace as Float32Array.
+     * Get the signal data set to this trace as Float32Array: the datapoints the trace was given, spanning the
+     * plot width, whether or not its line is reduced to fewer vertices.
      */
     getData(): Float32Array
     /**
@@ -188,7 +194,7 @@ export type BiosignalTrace = {
     /**
      * Set the data for this trace.
      * @param data - Signa data to set; if single number, all datapoints will be set to given value.
-     * @param downsampleFactor - Only apply every *N*th data point (default is initialized downsampleFactor).
+     * @param downsampleFactor - Only apply every *N*th data point (default is initialized downsampleFactor). A trace reduced to pixel columns always uses the factor it was created with.
      */
     setData (data: Float32Array | number, downsampleFactor?: number): void
     /**

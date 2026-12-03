@@ -7,8 +7,9 @@
 
 import type { BiosignalPlotRenderer } from '#types/plot'
 
-/** The settings of a biosignal module that choose its plot. */
+/** The settings of a biosignal module that choose its plot and how much of a signal is drawn on it. */
 export type ModulePlotSettings = {
+    downsampleToPixels?: boolean
     plotRenderer?: BiosignalPlotRenderer
     trace?: {
         width?: TraceWidthSetting
@@ -45,6 +46,20 @@ export const modulePlotRenderer = (settings?: ModulePlotSettings | null): Biosig
                  ? Math.max(1, ...Object.values(width).map(validWidth))
                  : validWidth(width)
     return widest > 1 ? 'canvas' : 'auto'
+}
+
+/**
+ * The pixel columns the traces of a module with `settings` are reduced to on a plot `width` CSS pixels wide: the
+ * device pixels across it where `downsampleToPixels` is set, and zero, which draws every datapoint, where it is not.
+ * @param settings - The module's settings, of which `downsampleToPixels` is read.
+ * @param width - Width of the plot in CSS pixels.
+ * @param pixelRatio - Device pixels per CSS pixel.
+ */
+export const traceColumnsFor = (settings: ModulePlotSettings | null | undefined, width: number, pixelRatio = 1) => {
+    if (!settings?.downsampleToPixels || !(width > 0)) {
+        return 0
+    }
+    return Math.round(width*(pixelRatio > 0 ? pixelRatio : 1))
 }
 
 /**

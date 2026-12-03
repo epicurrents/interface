@@ -20,6 +20,11 @@ export default class PlotTrace implements BiosignalTrace {
     protected _buffer: WebGLBuffer | undefined = undefined
     protected _color: BiosignalPlotColor
     protected _colorSegments: BiosignalTraceColorSegment[] | null = null
+    /**
+     * Pixel columns the line is reduced to, each drawn as the lowest and the highest of the datapoints that fall on
+     * it. Zero draws every datapoint as a vertex.
+     */
+    protected _columns = 0
     protected _coordinates = 0
     protected _downsampleFactor = 0
     protected _drawSpan: [number, number] | null = null
@@ -30,16 +35,22 @@ export default class PlotTrace implements BiosignalTrace {
     protected _polarity: 1 | -1
     protected _range: BiosignalTraceRange | null = null
     protected _render = true
+    /** The datapoints given to a reduced trace, which its vertices no longer hold. Null on an unreduced trace. */
+    protected _samples: Float32Array | null = null
     protected _samplesPerPx: number
     protected _samplingRate: number
     protected _scale = 0
     protected _sensitivity: number
+    /** Number of datapoints, as a fraction where the view cuts one, that span the plot width. */
+    protected _span = 0
     protected _viewRange = 0
     protected _width = 1
     protected _xyPairs: Float32Array = new Float32Array()
 
     /**
+     * @param length - Number of datapoints the trace has room for.
      * @param viewRange - Duration in seconds that the plot width spans. When given (and the sampling rate is known), datapoints are positioned by their time within the view; otherwise they are spread evenly over `length`.
+     * @param columns - Pixel columns to reduce the line to: two vertices per column, the lowest and the highest of its datapoints in the order they occur. Zero, or a trace with no more than two datapoints per column, draws every datapoint.
      */
     constructor (
         parent: BiosignalPlot,
@@ -53,6 +64,7 @@ export default class PlotTrace implements BiosignalTrace {
         scale: number,
         offset: number,
         viewRange = 0,
+        columns = 0,
     ) {
         this._color = color
         this._downsampleFactor = downsampleFactor
@@ -64,11 +76,13 @@ export default class PlotTrace implements BiosignalTrace {
         this._sensitivity = sensitivity
         this._scale = scale
         this._viewRange = viewRange
-        this._xyPairs = new Float32Array(
-            2*Math.floor(
-                Math.max(0, length)
-            )
-        )
+        const capacity = Math.floor(Math.max(0, length))
+        this._span = viewRange > 0 && samplingRate > 0 ? viewRange*samplingRate/Math.max(1, downsampleFactor) : capacity
+        if (columns >= 1 && this._span > 2*Math.floor(columns)) {
+            this._columns = Math.floor(columns)
+            this._samples = new Float32Array(capacity)
+        }
+        this._xyPairs = new Float32Array(2*(this._columns ? 2*this._columns : capacity))
         this.initData()
     }
 
@@ -119,6 +133,11 @@ export default class PlotTrace implements BiosignalTrace {
         return this._pointCount
     }
 
+    get pointsPerSecond () {
+        const perDatapoint = this._columns ? 2*this._columns/this._span : 1
+        return perDatapoint*this._samplingRate/Math.max(1, this._downsampleFactor)
+    }
+
     get polarity () {
         return this._polarity
     }
@@ -161,11 +180,83 @@ export default class PlotTrace implements BiosignalTrace {
         return this._xyPairs
     }
 
+    /**
+     * Keep `data` and write its line as the lowest and the highest value on each pixel column, in the order the two
+     * occur, so a peak narrower than a pixel is still drawn. A value that is not a number counts only on a column
+     * holding nothing else, which keeps a gap in the signal a gap in the line.
+     * @param data - Datapoints from the left edge of the plot, of which every `_downsampleFactor`th is read.
+     * @returns The number of vertices written.
+     */
+    protected _reduce (data: Float32Array) {
+        const samples = this._samples!
+        const step = Math.max(1, this._downsampleFactor)
+        const count = Math.floor(Math.min(data.length/step, samples.length))
+        const perDatapoint = this._columns/this._span
+        const xy = this._xyPairs
+        let column = -1
+        let low = 0
+        let lowAt = 0
+        let high = 0
+        let highAt = 0
+        const write = () => {
+            if (column >= 0) {
+                xy[column*4 + 1] = lowAt <= highAt ? low : high
+                xy[column*4 + 3] = lowAt <= highAt ? high : low
+            }
+        }
+        for (let i=0; i<count; i++) {
+            const value = data[i*step]
+            samples[i] = value
+            const at = Math.floor(i*perDatapoint)
+            if (at !== column) {
+                if (at >= this._columns) {
+                    // Past the right edge of the plot. The datapoint is kept and not drawn.
+                    continue
+                }
+                write()
+                column = at
+                low = high = value
+                lowAt = highAt = i
+                continue
+            }
+            if (value < low || low !== low) {
+                low = value
+                lowAt = i
+            }
+            if (value > high || high !== high) {
+                high = value
+                highAt = i
+            }
+        }
+        write()
+        samples.fill(0, count)
+        const written = 2*(column + 1)
+        // Vertices past the data are not drawn; zeroed so that an earlier frame cannot surface.
+        for (let j=written; j<this.length; j++) {
+            xy[j*2 + 1] = 0
+        }
+        return written
+    }
+
     getData () {
+        if (this._samples) {
+            return this._samples.slice()
+        }
         return this._xyPairs.filter((_value: number, index: number) => (index%2))
     }
 
     initData (length = this.length, step: number = 1) {
+        if (this._columns) {
+            // The two vertices of a column sit at its quarter points, so the vertices are evenly spaced over the
+            // width and an index is a time, as on an unreduced trace.
+            for (let i=0; i<this.length; i++) {
+                this._xyPairs[i*2] = (i + 0.5)/this._columns - 1
+                this._xyPairs[i*2 + 1] = 0
+            }
+            this._samples?.fill(0)
+            this._pointCount = this.length
+            return
+        }
         // WebGL canvas clip space dimensions are always -1 to 1.
         // Position each datapoint by the TIME it represents: its offset from the view start as a
         // fraction of the view duration. Normalising over the datapoint count instead is only
@@ -191,7 +282,12 @@ export default class PlotTrace implements BiosignalTrace {
             for (let i=0; i<this.length; i++) {
                 this._xyPairs[i*2 + 1] = data
             }
+            this._samples?.fill(data)
             this._pointCount = this.length
+            return
+        }
+        if (this._samples) {
+            this._pointCount = this._reduce(data)
             return
         }
         const dataLoop = Math.floor(Math.min(data.length/downsampleFactor, this.length))

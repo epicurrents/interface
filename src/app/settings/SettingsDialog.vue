@@ -198,6 +198,8 @@ export default defineComponent({
         const infoOpen = reactive({} as { [name: string]: boolean })
         /** A map of settings that require a reload to take full effect, with `initial` and `current` values. */
         const requireReload = new Map() as Map<string, { initial: SettingsValue, current: SettingsValue }>
+        /** Counts the saved settings, so that a field following another setting is evaluated again after a save. */
+        const savedCount = ref(0)
         /**
          * This item holds all the locally stored settings.
          * We only save the settings that the user has actually modified.
@@ -249,6 +251,7 @@ export default defineComponent({
             fadeTop,
             infoOpen,
             requireReload,
+            savedCount,
             sections,
             settings,
             userSettings,
@@ -302,6 +305,11 @@ export default defineComponent({
             if (field.type === 'setting' && !canSet) {
                 return this.$t('This setting cannot be changed by the user.')
             }
+            // Reading the count has this evaluated again after each save.
+            const required = this.savedCount >= 0 ? field.requires : undefined
+            if (required && this.getFieldValue(required.setting) !== required.value) {
+                return this.$t(required.tooltip || 'This setting is not available with the current settings.')
+            }
             if (field.memoryManager && !this.RUNTIME.SETTINGS.app.useMemoryManager) {
                 return this.$t('This setting requires the memory manager to be enabled.')
             }
@@ -344,6 +352,18 @@ export default defineComponent({
                 }
             }
             this.$store.dispatch('set-settings-value', { field: field, value: value })
+            // Settings that follow this one fall back when it leaves the value they require.
+            for (const section of this.sections) {
+                for (const other of section.fields || []) {
+                    if (
+                        other.setting && other.requires?.setting === field && other.requires.otherwise !== undefined &&
+                        value !== other.requires.value && this.getFieldValue(other.setting) !== other.requires.otherwise
+                    ) {
+                        this.saveOption(other.setting, other.requires.otherwise)
+                    }
+                }
+            }
+            this.savedCount++
         },
         saveScreenPPI (value: number) {
             this.$store.dispatch('set-settings-value', { field: 'app.screenPPI', value: value })

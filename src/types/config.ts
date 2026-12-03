@@ -163,6 +163,12 @@ export type CommonBiosignalInterfaceSettings = CommonInterfaceSettings & Channel
      * Zero will disable downsampling.
      */
     downsampleLimit: number
+    /**
+     * Draw each trace as the lowest and the highest value on every device pixel across the plot, where it has more
+     * than two datapoints per pixel. It takes the place of `downsampleLimit`, and unlike it keeps a peak narrower
+     * than the reduction.
+     */
+    downsampleToPixels: boolean
     epochMode: {
         /**
          * Browse the data in epochs. Epoch length must be defined, otherwise this setting has no effect.
@@ -495,6 +501,16 @@ export type InterfaceSettingsCommon = {
     memoryManager?: boolean
     /** Override tooltip for the reload required icon. */
     reloadTooltip?: string
+    /**
+     * Another setting this one follows. While that setting is not `value` the field is disabled, with `tooltip` as
+     * its explanation, and when that setting is changed to anything else this one is set to `otherwise`, where given.
+     */
+    requires?: {
+        setting: string
+        value: SettingsValue
+        otherwise?: SettingsValue
+        tooltip?: string
+    }
     /** Changing this setting requires reloading the application. */
     requiresReload?: boolean
     /** Service that this setting depends on (it won't be displayed if the service is not active). */

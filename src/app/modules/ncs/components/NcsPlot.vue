@@ -48,6 +48,7 @@ import {
     modulePlotRenderer,
     resolveDisplayPolarity,
     steppedSensitivity,
+    traceColumnsFor,
     traceWidthFor,
 } from "#util"
 import type {
@@ -269,6 +270,7 @@ export default defineComponent({
             // Clear possible pre-existing traces
             this.signalPlot.clearAll()
             this.visibleChannels = 0
+            const columns = traceColumnsFor(this.SETTINGS, this.plot.offsetWidth, window.devicePixelRatio)
             // Either use montage configuration or raw configuration
             const channels = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
             const useRaw = !this.RESOURCE.activeMontage
@@ -302,7 +304,9 @@ export default defineComponent({
                     1,
                     dispPol,
                     scale,
-                    chan.offset?.baseline || 0
+                    chan.offset?.baseline || 0,
+                    0,
+                    columns
                 )
                 line.width = traceWidthFor(this.SETTINGS.trace.width, chan.modality)
                 this.signalPlot.addChannel(line)
@@ -842,6 +846,7 @@ export default defineComponent({
         // Reload the plot or refresh its traces when the settings governing either change.
         this.addPropertyChangeHandler(`${this.SCOPE}.antialiasing`, this.reloadPlot)
         this.addPropertyChangeHandler(`${this.SCOPE}.displayPolarity`, this.refreshTraces)
+        this.addPropertyChangeHandler(`${this.SCOPE}.downsampleToPixels`, this.refreshTraces)
         this.addPropertyChangeHandler(`${this.SCOPE}.plotRenderer`, this.reloadPlot)
         // With the WebGL plot lost for good, the automatic renderer names the canvas plot.
         this.$store.state.addEventListener(WEBGL_PLOT_LOST_EVENT, this.refreshTraces, this.ID)
