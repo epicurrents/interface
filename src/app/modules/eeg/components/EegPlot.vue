@@ -23,7 +23,7 @@
 /**
  * EEG recording plot.
  */
-import { defineComponent, PropType, reactive, Ref, ref, toRaw } from "vue"
+import { defineComponent, PropType, reactive, Ref, ref, shallowRef, toRaw } from "vue"
 import { T } from "#i18n"
 import type {
     BiosignalCascadeMontage,
@@ -155,6 +155,9 @@ export default defineComponent({
             touch: null as TouchEvent | null,
         })
         const signalPlot = ref<BiosignalPlot | null>(null)
+        // The channels the traces were made from, copied. A montage that rebuilds its channels fills its list with new
+        // channel objects, which tells the plot its traces no longer match.
+        const tracedChannels = shallowRef<readonly unknown[]>([])
         const updateOnViewRange = ref(false)
         const updatingPlot = ref(false)
         const visibleChannels = ref(0)
@@ -191,6 +194,7 @@ export default defineComponent({
             /** Currently active pointer down and/or touch start events. */
             start,
             signalPlot,
+            tracedChannels,
             /**
              * Operations relying on DOM element dimensions seem very
              * prone to race conditions, so check and postpone plot
@@ -328,6 +332,7 @@ export default defineComponent({
             const factor = columns ? 1 : this.downSampleFactor
             // Either use montage configuration or raw configuration
             const channels = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
+            this.tracedChannels = (toRaw(channels) as unknown[]).map(chan => toRaw(chan))
             const useRaw = !this.RESOURCE.activeMontage
             if (useRaw) {
                 // Raw montage needs the number of visible channels as a reference for offset calculation.
@@ -924,6 +929,14 @@ export default defineComponent({
             this.signalPlot?.update()
         },
         /**
+         * Whether the traces were made from `channels`: the same channel objects, in the same order.
+         * @param channels - The channels the plot is about to draw.
+         */
+        tracesMatch (channels: readonly unknown[]) {
+            const traced = this.tracedChannels
+            return traced.length === channels.length && channels.every((chan, i) => toRaw(chan) === traced[i])
+        },
+        /**
          * Whether `range` is still the range the current view would request. A read settles after the view may have
          * moved on: the cache commission a montage update awaits first settles only when the fill it started ends, and
          * on a recording cached whole that is the end of the whole file. Drawing such a response paints the traces of
@@ -1032,34 +1045,31 @@ export default defineComponent({
             if (!this.signalPlot) {
                 return
             }
-            // Check that component width hasn't changed
-            if (this.signalPlot.width !== this.plot.offsetWidth) {
-                this.signalPlot.resetWidth()
-                if (this.pxPerSecond) {
-                    // We also need to recreate the traces to fit the new signal length
-                    this.addTraces()
-                }
-            }
             // Either fetch raw signals or montage signals
             const chans = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
             const useRaw = !this.RESOURCE.activeMontage
+            // A new width changes the length of every trace, and a new channel list (a montage that showed or hid a
+            // group, or swapped its sides) changes which traces there are.
+            const resized = this.signalPlot.width !== this.plot.offsetWidth
+            if (resized) {
+                this.signalPlot.resetWidth()
+            }
+            if ((resized && this.pxPerSecond) || !this.tracesMatch(chans)) {
+                this.addTraces()
+            }
+            // Traces and channels are paired in order, skipping the channels that are not drawn. Both bounds hold on
+            // every step, so a plot with more traces than drawable channels runs out of channels instead of reading
+            // past them.
+            const last = Math.min(chans.length, response.signals.length)
             let i = 0
-            lineloop:
             for (const line of this.signalPlot.traces) {
-                while (!shouldDisplayChannel(chans[i], useRaw, this.SETTINGS)) {
+                while (i < last && !shouldDisplayChannel(chans[i], useRaw, this.SETTINGS)) {
                     i++
-                    if (i === response.signals.length) {
-                        break lineloop
-                    }
+                }
+                if (i >= last) {
+                    break
                 }
                 const chan = chans[i]
-                if (!chan) {
-                    i++
-                    if (i === response.signals.length) {
-                        break lineloop
-                    }
-                    continue
-                }
                 // Update properties if needed
                 const dispPol = resolveDisplayPolarity(chan.displayPolarity, this.SETTINGS.displayPolarity, 'up')
                 if (line.polarity !== dispPol) {
