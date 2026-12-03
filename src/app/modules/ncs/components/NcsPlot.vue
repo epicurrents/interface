@@ -47,8 +47,8 @@ import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
 } from "#app/overlays/PointerEventOverlay.vue"
-import { WebGlPlot, PlotColor, WebGlPlotTrace } from "#components"
-import { WebGlPlotConfig } from "#types/plot"
+import { PlotColor, WebGlPlotTrace } from "#components"
+import type { BiosignalPlot, BiosignalPlotConfig } from "#types/plot"
 
 const DOUBLE_CLICK_THRESHOLD = 250
 const SWIPE_RANGE_THRESHOLD = 100 // pixels
@@ -117,7 +117,7 @@ export default defineComponent({
         const viewDataAvailable = ref(false)
         const visibleChannels = ref(0)
         const wheelDelta = ref(0)
-        const wglPlot = ref<WebGlPlot | null>(null)
+        const wglPlot = ref<BiosignalPlot | null>(null)
         const wrapper = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         return {
             cacheHasData,
@@ -316,7 +316,7 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.wglPlot = this.$store.getters.getBiosignalPlot() as WebGlPlot
+            this.wglPlot = this.$store.getters.getBiosignalPlot()
             // Use absolute width
             this.wglPlot.resetWidth()
             // Give pixels per uV as a reference to WebGLPlot.
@@ -327,7 +327,7 @@ export default defineComponent({
             ) {
                 const config = {
                     antialias: this.SETTINGS.antialiasing,
-                } as WebGlPlotConfig
+                } as BiosignalPlotConfig
                 this.wglPlot.recreate(config)
             }
             this.wglPlot.addTo(this.plot)

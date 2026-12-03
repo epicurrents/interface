@@ -43,8 +43,13 @@ import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
 } from "#app/overlays/PointerEventOverlay.vue"
-import { WebGlPlot, PlotColor, WebGlPlotTrace } from "#components"
-import type { WebGlCompatibleColor, WebGlPlotConfig, WebGlTraceColorSegment } from "#types/plot"
+import { PlotColor, WebGlPlotTrace } from "#components"
+import type {
+    BiosignalPlot,
+    BiosignalPlotConfig,
+    BiosignalTraceColorSegment,
+    WebGlCompatibleColor,
+} from "#types/plot"
 
 // Keydown timeout and interval type
 type KeydownTimer = {
@@ -144,7 +149,7 @@ export default defineComponent({
         const updatingPlot = ref(false)
         const visibleChannels = ref(0)
         const wheelDelta = ref(0)
-        const wglPlot = ref<WebGlPlot | null>(null)
+        const wglPlot = ref<BiosignalPlot | null>(null)
         const frame = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         const wrapper = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         return {
@@ -390,7 +395,7 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.wglPlot = this.$store.getters.getBiosignalPlot() as WebGlPlot
+            this.wglPlot = this.$store.getters.getBiosignalPlot()
             // Use absolute width
             this.wglPlot.resetWidth()
             // Give pixels per centimeter as a reference to WebGLPlot
@@ -401,7 +406,7 @@ export default defineComponent({
             ) {
                 const config = {
                     antialias: this.SETTINGS.antialiasing,
-                } as WebGlPlotConfig
+                } as BiosignalPlotConfig
                 this.wglPlot.recreate(config)
             }
             this.wglPlot.addTo(this.plot)
@@ -1087,7 +1092,7 @@ export default defineComponent({
                 const leftIdx = Math.round(((focusStart - viewStart) / this.viewRange) * len)
                 const rightIdx = Math.round(((focusEnd - viewStart) / this.viewRange) * len)
                 const fade = this.fadeColorFor(line.color)
-                const segments: WebGlTraceColorSegment[] = []
+                const segments: BiosignalTraceColorSegment[] = []
                 if (leftIdx > 0) {
                     segments.push({ start: 0, end: Math.min(leftIdx, len - 1), color: fade })
                 }

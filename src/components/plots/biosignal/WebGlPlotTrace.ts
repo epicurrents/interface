@@ -7,19 +7,19 @@
 
 import type {
     BiosignalPlot,
+    BiosignalTrace,
+    BiosignalTraceColorSegment,
     BiosignalTraceRange,
     WebGlCompatibleColor,
-    WebGlTrace,
-    WebGlTraceColorSegment
 } from '#types/plot'
 import { Log } from 'scoped-event-log'
 
 const SCOPE = 'WebGlPlotTrace'
 
-export default class WebGlPlotTrace implements WebGlTrace {
-    protected _buffer = 0 as WebGLBuffer
+export default class WebGlPlotTrace implements BiosignalTrace {
+    protected _buffer: WebGLBuffer | undefined = undefined
     protected _color: WebGlCompatibleColor
-    protected _colorSegments: WebGlTraceColorSegment[] | null = null
+    protected _colorSegments: BiosignalTraceColorSegment[] | null = null
     protected _coordinates = 0
     protected _downsampleFactor = 0
     protected _drawSpan: [number, number] | null = null
@@ -35,6 +35,7 @@ export default class WebGlPlotTrace implements WebGlTrace {
     protected _scale = 0
     protected _sensitivity: number
     protected _viewRange = 0
+    protected _width = 1
     protected _xyPairs: Float32Array = new Float32Array()
 
     /**
@@ -74,7 +75,7 @@ export default class WebGlPlotTrace implements WebGlTrace {
     get buffer () {
         return this._buffer
     }
-    set buffer (buffer: WebGLBuffer) {
+    set buffer (buffer: WebGLBuffer | undefined) {
         this._buffer = buffer
     }
     get color () {
@@ -83,7 +84,7 @@ export default class WebGlPlotTrace implements WebGlTrace {
     get colorSegments () {
         return this._colorSegments
     }
-    set colorSegments (value: WebGlTraceColorSegment[] | null) {
+    set colorSegments (value: BiosignalTraceColorSegment[] | null) {
         // Keep the segments sorted by start index so the renderer can walk them
         // left-to-right without re-sorting on every frame. Copy first so the
         // caller's array is not mutated.
@@ -149,6 +150,12 @@ export default class WebGlPlotTrace implements WebGlTrace {
     }
     set sensitivity (value: number) {
         this._sensitivity = value
+    }
+    get width () {
+        return this._width
+    }
+    set width (value: number) {
+        this._width = value
     }
     get xy () {
         return this._xyPairs

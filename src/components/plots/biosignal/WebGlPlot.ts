@@ -9,11 +9,11 @@
 
 import type {
     BiosignalPlot,
+    BiosignalTrace,
+    BiosignalTraceColorSegment,
     BiosignalTraceRange,
     WebGlCompatibleColor,
     WebGlPlotConfig,
-    WebGlTrace,
-    WebGlTraceColorSegment,
 } from '#types/plot'
 import { Log } from 'scoped-event-log'
 import PlotColor from './PlotColor'
@@ -106,7 +106,7 @@ export default class WebGlPlot implements BiosignalPlot {
      * in case the plot height changes.
      */
     protected _pxPerSensRefUnit = 0
-    protected _traces = [] as WebGlTrace[]
+    protected _traces = [] as BiosignalTrace[]
     protected _width: number | string = 0
 
     constructor (config?: WebGlPlotConfig) {
@@ -210,8 +210,8 @@ export default class WebGlPlot implements BiosignalPlot {
      */
     protected _drawSegmentedLine (
         gl: WebGLRenderingContext,
-        line: WebGlTrace,
-        segments: WebGlTraceColorSegment[],
+        line: BiosignalTrace,
+        segments: BiosignalTraceColorSegment[],
         applyColor: (color: WebGlCompatibleColor) => void,
     ) {
         const last = line.pointCount - 1
@@ -355,7 +355,7 @@ export default class WebGlPlot implements BiosignalPlot {
         this.setViewport(0, 0, this._canvas.offsetWidth, this._canvas.offsetHeight)
     }
 
-    addChannel (trace: WebGlTrace) {
+    addChannel (trace: BiosignalTrace) {
         if (!this._context) {
             Log.error("Could not add a channel, the WebGL canvas was not initialized!", SCOPE)
             return

@@ -12,6 +12,10 @@ import {
 } from '@epicurrents/core/types'
 
 export interface BiosignalPlot {
+    /** The configuration the plot's drawing context was last created with. */
+    readonly configParams: BiosignalPlotConfig | null
+    /** Plot height in sensitivity reference units. Setting it sets `pxPerSensRefUnit` from the canvas height then. */
+    heightInSensRefUnits: number
     /**
      * Pixels per signal sensitivity reference unit.
      *
@@ -31,7 +35,7 @@ export interface BiosignalPlot {
      * Add a new channel to this plot.
      * @param trace - Trace to use for drawing the channel signal.
      */
-    addChannel (trace: WebGlTrace): void
+    addChannel (trace: BiosignalTrace): void
     /**
      * Add the plot canvas to the given div element.
      * @param container - div element parent for the canvas
@@ -96,20 +100,25 @@ export type BiosignalPlotConfig = {
 /**
  * Plot trace for biosignals.
  */
-/** The band a range-mode trace fills and the values that span it. */
-export type BiosignalTraceRange = {
-    /** Bottom of the band as a fraction of the plot height, from the plot bottom. */
-    bottom: number
-    /** Top of the band as a fraction of the plot height, from the plot bottom. */
-    top: number
-    /** The values at the bottom and the top of the band, in the unit of the trace data. */
-    values: [number, number]
-}
 export type BiosignalTrace = {
+    /** Buffer handle of the trace on a WebGL plot, which sets it when the trace is added. No other plot reads it. */
+    buffer?: WebGLBuffer
     /** Trace base color, used for any vertex range not covered by a colour segment. */
     color: WebGlCompatibleColor
+    /**
+     * Optional colour segments splitting the trace into differently coloured spans
+     * (see {@link BiosignalTraceColorSegment}). Null or empty draws the trace as a
+     * single line in `color`.
+     */
+    colorSegments: BiosignalTraceColorSegment[] | null
     /** TODO: What is this value supposed to be used for? */
     coordinates: number
+    /**
+     * Vertices to draw, as `[first, end)` with `end` exclusive, clamped to `pointCount`. Null draws every vertex up
+     * to `pointCount`. A span that leaves fewer than two vertices draws nothing. Applies to a trace drawn in a single
+     * colour; a trace with colour segments is drawn in full.
+     */
+    drawSpan: [number, number] | null
     /** Signal length, i.e. number of datapoints allocated for the trace. */
     length: number
     /** Offset from the bottom of the trace (zero line). */
@@ -140,6 +149,13 @@ export type BiosignalTrace = {
     scale: number
     /** Sensitivity of the individual line. */
     sensitivity: number
+    /** Line width in CSS pixels (default 1). A WebGL plot draws every line one pixel wide, whatever this says. */
+    width?: number
+    /**
+     * The line as interleaved x,y pairs. The x values run from -1 at the left edge of the plot to 1 at the right;
+     * the y values are the signal data.
+     */
+    xy: Float32Array
     /**
      * Get the signal data set to this trace as Float32Array.
      */
@@ -160,6 +176,33 @@ export type BiosignalTrace = {
      * @param value - Sensitivity value (must be a positive and greater than zero).
      */
     setSensitivity (value: number): void
+}
+/**
+ * A contiguous span of a trace drawn in a single colour.
+ *
+ * Segments are expressed as inclusive vertex-index ranges over the trace's own
+ * coordinate array (index 0 is the left edge of the page, `length - 1` the
+ * right edge). A trace carrying one or more segments is drawn as several
+ * connected spans instead of a single line; any vertex range not covered by a
+ * segment falls back to the trace's base `color`. Adjacent spans share their
+ * boundary vertex so the line stays visually continuous.
+ */
+export type BiosignalTraceColorSegment = {
+    /** Colour for this span. */
+    color: WebGlCompatibleColor
+    /** Last vertex index of the span (inclusive). */
+    end: number
+    /** First vertex index of the span (inclusive). */
+    start: number
+}
+/** The band a range-mode trace fills and the values that span it. */
+export type BiosignalTraceRange = {
+    /** Bottom of the band as a fraction of the plot height, from the plot bottom. */
+    bottom: number
+    /** Top of the band as a fraction of the plot height, from the plot bottom. */
+    top: number
+    /** The values at the bottom and the top of the band, in the unit of the trace data. */
+    values: [number, number]
 }
 /**
  * Context for a set of signal highlights.
@@ -366,45 +409,6 @@ export type WebGlCompatibleColor = {
     /** Red fraction of the color. */
     r: number
 }
-/**
- * A contiguous span of a WebGL trace drawn in a single colour.
- *
- * Segments are expressed as inclusive vertex-index ranges over the trace's own
- * coordinate array (index 0 is the left edge of the page, `length - 1` the
- * right edge). A trace carrying one or more segments is drawn as several
- * connected `LINE_STRIP` spans instead of a single one; any vertex range not
- * covered by a segment falls back to the trace's base `color`. Adjacent spans
- * share their boundary vertex so the line stays visually continuous.
- */
-export type WebGlTraceColorSegment = {
-    /** Colour for this span. */
-    color: WebGlCompatibleColor
-    /** Last vertex index of the span (inclusive). */
-    end: number
-    /** First vertex index of the span (inclusive). */
-    start: number
-}
-/**
- * Biosignal trace with additional WebGL properties.
- */
-export type WebGlTrace = BiosignalTrace & {
-    buffer: WebGLBuffer
-    /**
-     * Optional colour segments splitting the trace into differently coloured spans
-     * (see {@link WebGlTraceColorSegment}). Null or empty draws the trace as a
-     * single strip in `color`.
-     */
-    colorSegments: WebGlTraceColorSegment[] | null
-    /**
-     * Vertices to draw, as `[first, end)` with `end` exclusive, clamped to `pointCount`. Null draws every vertex up
-     * to `pointCount`. A span that leaves fewer than two vertices draws nothing. Applies to a trace drawn in a single
-     * colour; a trace with colour segments is drawn in full.
-     */
-    drawSpan: [number, number] | null
-    /** An array buffer holding the line x,y -coordinates. */
-    xy: Float32Array
-}
-
 /**
  * BiosignalPlotConfig extended with WebGL specific options.
  */
