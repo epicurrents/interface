@@ -385,7 +385,7 @@ export function useSourceLocalization () {
         computing.value = true
         lastError.value = null
         try {
-            const response = await resource.getAllSignals(timeRange)
+            const response = await resource.getAllSignals(timeRange, { displaceable: false })
             if (!response?.signals?.length) {
                 lastError.value = 'No signal data available for the selected time window.'
                 return null

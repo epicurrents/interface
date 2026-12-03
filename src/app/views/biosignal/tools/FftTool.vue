@@ -41,6 +41,19 @@
                     :points="signal.points"
                 />
             </g>
+            <line v-if="flatten && activeSelection?.backgroundY !== null"
+                x1="0" :y1="activeSelection?.backgroundY" :x2="svgWidth" :y2="activeSelection?.backgroundY"
+                shape-rendering="crispEdges"
+                :stroke="settingsColorToRgba(SETTINGS.tools.guideLine.color)"
+                :stroke-width="SETTINGS.tools.guideLine.width"
+                stroke-dasharray="4 4"
+            />
+            <circle v-if="!peakCount && activeSelection?.rhythm"
+                :cx="activeSelection.rhythm.x"
+                :cy="activeSelection.rhythm.y"
+                :fill="settingsColorToRgba(SETTINGS.tools.signals[selected].color)"
+                r="3"
+            ></circle>
             <g v-if="peakCount && activeSelection">
                 <circle v-for="(peak, idx) in activeSelection.peaks" :key="`fft-peak-${idx}`"
                     :cx="peak.x"
@@ -61,7 +74,13 @@
         </svg>
         <div ref="fftinfo" class="fftinfo">
             <div class="header">
-                {{ peakCount ? $t('Peaks') : $t('Band') }}
+                <span>{{ peakCount ? $t('Peaks') : $t('Band') }}</span>
+                <button
+                    :class="['flatten', { 'active': flatten }]"
+                    :aria-pressed="flatten"
+                    :title="$t('Show the spectrum relative to its falling background')"
+                    @click="flatten = !flatten"
+                >{{ $t('Relative to background') }}</button>
             </div>
             <template v-if="activeSelection && peakCount">
                 <div class="row" v-for="(peak, idx) in activeSelection.peaks" :key="`fft-peak-row-${idx}`">
@@ -74,6 +93,12 @@
                 </div>
             </template>
             <template v-else-if="activeSelection">
+                <div class="row">
+                    <span class="label wide">{{ $t('Dominant rhythm') }}</span>
+                    <span class="value bold">{{
+                        activeSelection.rhythm ? `${activeSelection.rhythm.frequency.toFixed(1)} Hz` : '–'
+                    }}</span>
+                </div>
                 <div v-for="(band, idx) in activeSelection.frequencyBandProperties" :key="`fft-psd-row-${idx}`"
                     class="row"
                 >
@@ -81,11 +106,11 @@
                     <span :class="[
                         'value',
                         { 'bold': band.topAbsolute },
-                    ]">{{  `${(band.relativeAbsolute*100).toFixed(1)} %` }}</span>
+                    ]">{{ formatBandShare(band) }}</span>
                     <span :class="[
                         'value',
                         { 'bold': band.topFrequency },
-                    ]">{{ band.peakFrequency ? `${(band.peakFrequency).toFixed(1)} Hz` : band.topFrequency ? 'DC' : '' }}</span>
+                    ]">{{ formatBandPeak(band) }}</span>
                 </div>
             </template>
         </div>
@@ -94,7 +119,12 @@
 
 <script lang="ts">
 /**
- * FFT analysis tool.
+ * FFT analysis tool: the spectra of up to three selections, drawn as power or as power relative to the falling
+ * background fitted to the shown frequency range, with the frequency band shares and the dominant rhythm of the
+ * selected one.
+ * @package    epicurrents/interface
+ * @copyright  2026 Sampsa Lohi
+ * @license    Apache-2.0
  */
 import { defineComponent, reactive, ref, Ref, PropType } from "vue"
 import { T } from "#i18n"
@@ -104,13 +134,28 @@ import { settingsColorToRgba, settingsDashArrayToSvgStrokeDasharray } from "@epi
 import type { PlotTraceSelection } from "#types/plot"
 import { useStore } from "vuex"
 import { useBiosignalContext } from "#config"
+import { bandExcesses, detrend, dominantPeak, elevatedBand, fitBackground } from "#app/views/biosignal/spectrum"
+import type { SpectralBackground } from "#app/views/biosignal/spectrum"
+
+/**
+ * Lowest frequency the spectrum is scaled to and its background fitted from, in Hz. The bins below it hold what is left
+ * of an offset or a slow drift after detrending, and would otherwise set the scale.
+ */
+const LOWEST_FREQUENCY = 0.5
 
 type SignalProperties = {
+    /** Height of the fitted background in the plot, drawn relative to the background; null without a fit. */
+    backgroundY: number | null
     channel: BiosignalChannel
     data: Float32Array
     frequencyBandProperties: {
         name: string
         absolute: number
+        /**
+         * How many times the background's power the band holds, while the spectrum is drawn relative to its
+         * background; null otherwise and for the DC row.
+         */
+        excess: number | null
         average: number
         peakFrequency: number
         relativeAbsolute: number
@@ -126,6 +171,8 @@ type SignalProperties = {
         y: number
     }[]
     points: string
+    /** The rhythm standing out from the falling background, and its place in the plot, or null when none does. */
+    rhythm: { frequency: number, x: number, y: number } | null
 }
 
 export default defineComponent({
@@ -161,15 +208,19 @@ export default defineComponent({
         const frequencyBandLines = ref([] as { value: number, x: number }[])
         const cursorPos = ref(0)
         const cursorValue = ref('')
+        /** Whether the spectra are drawn relative to their fitted background rather than as power. */
+        const flatten = ref(false)
         const activeSelection = null as SignalProperties | null
         // Make a copy of the properties to avoid modifying the original selection.
         const signalProps = reactive(props.data.map(d => {
             return {
+                backgroundY: null,
                 channel: d.channel,
                 data: d.signal?.data,
                 frequencyBandProperties: [],
                 peaks: [],
                 points: '',
+                rhythm: null,
             } as SignalProperties
         }) as SignalProperties[])
         const fft = ref<SVGElement>() as Ref<SVGElement>
@@ -181,6 +232,7 @@ export default defineComponent({
             fftinfo,
             cursorPos,
             cursorValue,
+            flatten,
             frequencyBandLines,
             maxHz,
             signalProps,
@@ -194,6 +246,9 @@ export default defineComponent({
     },
     watch: {
         data () {
+            this.calculateFfts()
+        },
+        flatten () {
             this.calculateFfts()
         },
         height () {
@@ -245,7 +300,7 @@ export default defineComponent({
             // canonical band taxonomy (e.g. accelerometry) leave it unset and
             // the FFT spectrum draws without guidelines or per-band rows.
             const bands = this.SETTINGS.frequencyBands ?? []
-            // Add guildelines
+            // Add guidelines
             this.frequencyBandLines.splice(0)
             for (const band of bands) {
                 // Add guideline if it is within visible plot range
@@ -260,41 +315,50 @@ export default defineComponent({
                 if (!sig.data) {
                     continue
                 }
-                // Selections that span an interruption arrive with NaN samples for the gap;
-                // running an FFT on those silently poisons every psd value and every label
-                // downstream (NaN.toFixed → "NaN %"). Replace NaN with 0 so the gap reads as a
-                // silent stretch in the spectrum rather than dirtying the whole result.
-                let signalForFft = sig.data
-                for (let i = 0; i < sig.data.length; i++) {
-                    if (!Number.isFinite(sig.data[i])) {
-                        signalForFft = new Float32Array(sig.data.length)
-                        for (let j = 0; j < sig.data.length; j++) {
-                            signalForFft[j] = Number.isFinite(sig.data[j]) ? sig.data[j] : 0
-                        }
-                        break
-                    }
-                }
-                // Get FFT for the signal sample
-                const fft = fftAnalysis(signalForFft, sig.channel.samplingRate)
+                // A gap in the recording arrives as NaN samples, which detrending reads as lying on the segment's
+                // trend.
+                const fft = fftAnalysis(detrend(sig.data), sig.channel.samplingRate)
                 if (!fft.frequencyBins.length || !fft.resolution) {
                     continue
                 }
-                // Include the whole spectrum, in case maximum is outside visible range. Spread
-                // on a large Float32Array can stack-overflow; iterate and ignore NaN as a final
-                // safety net against any residual non-finite values in psds.
-                let psdMax = 0
-                for (const v of fft.psds) {
-                    if (Number.isFinite(v) && v > psdMax) {
-                        psdMax = v
+                const background = fitBackground(fft.frequencyBins, fft.psds, LOWEST_FREQUENCY, this.maxHz)
+                // The drawn value of each bin: its power, or its power relative to the fitted background.
+                const values = fft.psds.map((psd, i) => {
+                    if (!this.flatten) {
+                        return psd
+                    }
+                    const level = background && fft.frequencyBins[i] > 0
+                                ? psd/background.powerAt(fft.frequencyBins[i])
+                                : 0
+                    return Number.isFinite(level) ? level : 0
+                })
+                // Scaled to the bins from LOWEST_FREQUENCY up to the shown maximum; bins outside them may run off the
+                // plot. NaN is ignored as a final safety net against any residual non-finite value.
+                let valueMax = 0
+                for (let i = 0; i < values.length; i++) {
+                    const f = fft.frequencyBins[i]
+                    const inRange = f >= LOWEST_FREQUENCY && f <= this.maxHz
+                    if (inRange && Number.isFinite(values[i]) && values[i] > valueMax) {
+                        valueMax = values[i]
                     }
                 }
-                const fftMax = 1.25*psdMax || 1
+                const fftMax = 1.25*valueMax || 1
+                const yOf = (value: number) => Math.max(0, this.svgHeight*(1 - value/fftMax))
+                sig.backgroundY = this.flatten && background ? yOf(10**background.center) : null
+                const rhythm = dominantPeak(fft.frequencyBins, fft.psds, background)
+                const rhythmBin = rhythm === null ? -1 : fft.frequencyBins.indexOf(rhythm)
+                sig.rhythm = rhythm === null ? null : {
+                    frequency: rhythm,
+                    x: (rhythm/this.maxHz)*this.svgWidth,
+                    y: yOf(values[rhythmBin]),
+                }
                 // Calculate guideline positions and frequency band power densities
                 sig.frequencyBandProperties.splice(0)
                 // Start with the DC band
                 sig.frequencyBandProperties.push({
                     name: this.$t('DC'),
                     absolute: fft.psds[0],
+                    excess: null,
                     average: fft.psds[0],
                     peakFrequency: 0,
                     relativeAbsolute: 0,
@@ -333,6 +397,7 @@ export default defineComponent({
                     sig.frequencyBandProperties.push({
                         name: band.name,
                         absolute: powerDensity,
+                        excess: null,
                         average: average,
                         peakFrequency: bandPeakFrequency,
                         relativeAbsolute: 0,
@@ -393,21 +458,19 @@ export default defineComponent({
                         band.topAbsolute = true
                     }
                 }
+                if (this.flatten) {
+                    this.markBandsAgainstBackground(sig, fft.frequencyBins, values, background, rhythm)
+                }
                 // Construct the SVG plot
                 const points = [] as string[]
                 for (let i=0; i<fft.frequencyBins.length; i++) {
-                    const binXPos = (fft.frequencyBins[i]/this.maxHz)*this.svgWidth
-                    const binYVal = this.svgHeight*(1 - fft.psds[i]/fftMax)
-                    points.push(`${binXPos},${binYVal}`)
+                    points.push(`${(fft.frequencyBins[i]/this.maxHz)*this.svgWidth},${yOf(values[i])}`)
                 }
-                points.push(`${this.svgWidth + 1},${this.svgHeight*(1 - fft.psds[fft.psds.length - 1]/fftMax)}`)
+                points.push(`${this.svgWidth + 1},${yOf(values[values.length - 1])}`)
                 points.push(`${this.svgWidth + 1},${this.svgHeight + 1}`)
                 points.push(`-1,${this.svgHeight + 1}`)
-                points.push(`-1,${this.svgHeight*(1 - fft.psds[0]/fftMax)}`)
-                points.push(
-                    `${(fft.frequencyBins[0]/this.maxHz)*this.svgWidth},`
-                    + `${this.svgHeight*(1 - fft.psds[0]/fftMax)}`
-                )
+                points.push(`-1,${yOf(values[0])}`)
+                points.push(`${(fft.frequencyBins[0]/this.maxHz)*this.svgWidth},${yOf(values[0])}`)
                 sig.points = points.join(', ')
                 // Top-N spectral peaks — for modalities without a band taxonomy
                 // (e.g. accelerometry) the right panel lists these by magnitude
@@ -428,10 +491,35 @@ export default defineComponent({
                         frequency: p.frequency,
                         relative: p.magnitude/peakRef,
                         x: (p.frequency/this.maxHz)*this.svgWidth,
-                        y: this.svgHeight*(1 - p.magnitude/fftMax),
+                        y: yOf(values[fft.frequencyBins.indexOf(p.frequency)]),
                     }))
                 }
             }
+        },
+        /**
+         * The band's value in the peak column: the frequency of its highest point in the plot, or DC for the DC row
+         * when DC holds the highest power.
+         * @param band - The band's row.
+         */
+        formatBandPeak (band: SignalProperties['frequencyBandProperties'][number]) {
+            if (band.peakFrequency) {
+                return `${band.peakFrequency.toFixed(1)} Hz`
+            }
+            if (this.flatten) {
+                return band.excess === null ? '–' : ''
+            }
+            return band.topFrequency ? 'DC' : ''
+        },
+        /**
+         * The band's value in the share column: its share of the power, or with the spectrum drawn relative to its
+         * background, how many times the background it holds.
+         * @param band - The band's row.
+         */
+        formatBandShare (band: SignalProperties['frequencyBandProperties'][number]) {
+            if (this.flatten) {
+                return band.excess === null ? '–' : `${band.excess.toFixed(1)} ×`
+            }
+            return `${(band.relativeAbsolute*100).toFixed(1)} %`
         },
         handleFftPointerleave () {
             this.cursorPos = 0
@@ -447,6 +535,46 @@ export default defineComponent({
                     this.maxHz
                 )
             ).toFixed(2)
+        },
+        /**
+         * Mark the band rows by the spectrum drawn relative to its background: each band's average excess over the
+         * background and its highest point within the fitted window, the band `elevatedBand` chooses in bold, and the
+         * band holding the dominant rhythm, if any.
+         * @param sig - The selection whose band rows are marked.
+         * @param frequencyBins - Frequency of each bin in Hz.
+         * @param values - Each bin's power relative to the background, as drawn.
+         * @param background - The fitted background, or null without one.
+         * @param rhythm - Frequency of the dominant rhythm in Hz, or null.
+         */
+        markBandsAgainstBackground (
+            sig: SignalProperties,
+            frequencyBins: number[],
+            values: number[],
+            background: SpectralBackground | null,
+            rhythm: number | null,
+        ) {
+            const limits = (this.SETTINGS.frequencyBands ?? []).map(b => b.upperLimit)
+            const excesses = background ? bandExcesses(frequencyBins, background, limits) : []
+            const elevated = elevatedBand(frequencyBins, background, limits)
+            // The DC row lies outside the fitted window.
+            const [dc, ...rows] = sig.frequencyBandProperties
+            Object.assign(dc, { excess: null, peakFrequency: 0, topAbsolute: false, topFrequency: false })
+            rows.forEach((row, index) => {
+                const lower = index ? limits[index - 1] : 0
+                let peak = 0
+                let peakValue = 0
+                for (const i of background?.bins ?? []) {
+                    const f = frequencyBins[i]
+                    if (f >= lower && f < limits[index] && values[i] > peakValue) {
+                        peak = f
+                        peakValue = values[i]
+                    }
+                }
+                row.excess = excesses[index]?.excess ?? null
+                row.peakFrequency = peak
+                row.topAbsolute = elevated?.index === index
+                row.topFrequency = rhythm !== null && rhythm >= lower && rhythm < limits[index]
+            })
         },
     },
     beforeMount () {
@@ -485,6 +613,9 @@ export default defineComponent({
     flex: 300px 0 0;
 }
     .fftinfo > .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         width: calc(100% - 10px);
         height: 24px;
         line-height: 24px;
@@ -492,6 +623,26 @@ export default defineComponent({
         margin: 0 0 5px 10px;
         font-variant: small-caps;
     }
+    .fftinfo > .header > .flatten {
+        background: none;
+        border: none;
+        border-radius: 3px;
+        color: var(--wa-color-brand-on-quiet);
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.75rem;
+        font-variant: normal;
+        height: 20px;
+        line-height: 20px;
+        padding: 0 0.4rem;
+        white-space: nowrap;
+    }
+        .fftinfo > .header > .flatten:hover {
+            background: var(--epicv-background-hover);
+        }
+        .fftinfo > .header > .flatten.active {
+            background: var(--wa-color-brand-fill-quiet);
+        }
     .fftinfo > .row {
         height: 25px;
         line-height: 25px;
@@ -501,6 +652,11 @@ export default defineComponent({
         display: inline-block;
         width: 40%;
     }
+        /* A label with no band value column beside it, which may take that column's width. */
+        .fftinfo > .row > .label.wide {
+            width: 70%;
+            white-space: nowrap;
+        }
     .fftinfo > .row > .value {
         display: inline-block;
         width: 30%;

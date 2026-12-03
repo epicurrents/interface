@@ -133,6 +133,15 @@ The editor builds EEG montages of the three kinds on a head model and saves them
 - **Keeping a draft when another window takes the slot.** The detachable window asks before the user closes it, but a window replaced by another, such as the analysis tools opening on a signal selection, closes without asking, and a montage being edited goes with it unsaved. Keeping it needs the window host to let an owner refuse a replacement, or the editor to keep its draft for the session when it unmounts.
 - **Validation messages in the reader's language.** The problems listed under a montage are core's validator messages, in English. They are worded for a reader, but translating them needs the validator to report codes rather than sentences.
 
+## The channel survey beyond EEG
+
+The survey (AGENTS.md → The channel survey) is built for the EEG viewer only. Its composable and both overlays are in `views/biosignal/`, so another biosignal viewer takes it by wiring the tool, the drag and the column as EegViewer does. Left for later:
+
+- **Accelerometry and EMG.** Accelerometry would want the peak list the FFT tool already finds for it (`peakCount`) rather than one dominant frequency.
+- **Cascade montages.** Rows are not channels, so a survey would have to measure the source channel per row.
+- **Export.** The measures as CSV or on the clipboard, and the band name beside the frequency.
+- **Long ranges.** Measuring runs on the main thread; a range of minutes over a dense montage may stutter while it is dragged, which would move the measuring into a worker.
+
 ## A 2D canvas signal plot: a fallback without WebGL, and a choice for a module
 
 Planned 2026-12-03; all six steps are built, with the settings entries and the downsampling to pixels described after them. None of the fallback, a wide trace, the settings entries and a downsampled trace has been tried in a browser. Two needs meet in one plot. A browser can refuse a WebGL context outright (Chrome does for the rest of a session once its GPU process has crashed often enough), and the viewer then draws no signal in any module; the plot logs the refusal and stays blank. And WebGL draws a line one pixel wide on nearly every platform, whatever `lineWidth` is asked for, which is too thin for a nerve conduction sweep read at a glance.

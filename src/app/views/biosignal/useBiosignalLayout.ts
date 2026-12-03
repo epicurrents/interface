@@ -7,11 +7,12 @@
  *   plotDimensions[0] = viewerSize[0] - xOffset
  *   plotDimensions[1] = viewerSize[1] - yOffset
  *   pxPerSecond = plotDimensions[0] / secPerPage  (or cmPerSec formula)
- *   visibleRange = (plotDimensions[0] - sidebarWidth) / pxPerSecond when sidebar open,
- *                  plotDimensions[0] / pxPerSecond otherwise
+ *   visibleRange = (plotDimensions[0] - sidebarWidth - coverWidth) / pxPerSecond,
+ *                  the sidebar's width counted only while it is open
  *
  * The sidebar is NEVER included in xOffset — it overlays the signal area and
  * is accounted for only in visibleRange (navigation) and by the overlay clip.
+ * Anything else laid over the plot's right end (coverWidth) is counted the same way.
  *
  * xOffset defaults to borderWidth.left + borderWidth.right when not provided,
  * which is correct for NCS. EEG passes yAxisWidth; EMG passes ref(0).
@@ -57,6 +58,8 @@ export function useBiosignalLayout (
     cmPerSec?: Ref<number>,
     /** EEG-only: getter for store screenPPI (avoids passing the whole store). */
     screenPPI?: () => number,
+    /** Width in pixels of anything laid over the plot's right end inside it. */
+    coverWidth?: Ref<number> | ComputedRef<number>,
 ) {
     // ── Border / selection styles (absorbs useBiosignalViewerComputed) ────────
 
@@ -92,11 +95,8 @@ export function useBiosignalLayout (
         if (!pxPerSecond.value) {
             return 0
         }
-        const base = plotDimensions.value[0] / pxPerSecond.value
-        if (sidebarOpen.value !== null) {
-            return Math.max(0, plotDimensions.value[0] - sidebarWidth.value) / pxPerSecond.value
-        }
-        return base
+        const covered = (sidebarOpen.value !== null ? sidebarWidth.value : 0) + (coverWidth?.value ?? 0)
+        return Math.max(0, plotDimensions.value[0] - covered) / pxPerSecond.value
     })
 
     // The full page duration in seconds — the explicit secPerPage when set, otherwise derived

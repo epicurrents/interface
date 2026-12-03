@@ -322,7 +322,9 @@ export function useBiosignalPointer ({
             nextTick(() => { updateDragElement() })
         } else {
             if (selection.channel) {
-                resource.getChannelSignal(selection.channel.name, selection.range).then(response => {
+                resource.getChannelSignal(
+                    selection.channel.name, selection.range, { displaceable: false }
+                ).then(response => {
                     if (response) {
                         selection.signal = response.signals[0]
                     }

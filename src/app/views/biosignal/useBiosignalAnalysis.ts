@@ -37,6 +37,10 @@ export function useBiosignalAnalysis (
         analysisWindow.open = false
     }
 
+    /**
+     * Load the signal of every selection. The reads are made in parallel and exempt from displacement, since the
+     * montage service otherwise answers only the first and the newest of a burst of reads.
+     */
     async function loadSelectionSignals (): Promise<boolean> {
         const result = await Promise.all(plotSelections.map(async (selection) => {
             const channel = resource.channels.length === 1
@@ -46,6 +50,7 @@ export function useBiosignalAnalysis (
                 const signal = await resource.getChannelSignal(
                     channel.name,
                     [...selection.range].sort((a, b) => a - b),
+                    { displaceable: false },
                 )
                 if (signal) {
                     selection.signal = signal.signals[0]

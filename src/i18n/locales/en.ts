@@ -24,6 +24,7 @@ import locResourceGate from "./en/ResourceGate.json"
 import locSignalExportDialog from "./en/SignalExportDialog.json"
 import locSignalPropertiesTool from "./en/SignalPropertiesTool.json"
 import locSourceLocalizationTool from "./en/SourceLocalizationTool.json"
+import locSurveyResults from "./en/SurveyResults.json"
 import locWelcomeDialog from "./en/WelcomeDialog.json"
 
 const messagesEN = {
@@ -48,6 +49,7 @@ const messagesEN = {
         SignalExportDialog: locSignalExportDialog,
         SignalPropertiesTool: locSignalPropertiesTool,
         SourceLocalizationTool: locSourceLocalizationTool,
+        SurveyResults: locSurveyResults,
         WelcomeDialog: locWelcomeDialog,
     },
     // Formatted strings with properties need an entry, here or in the file of the one component that uses them.

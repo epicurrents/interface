@@ -38,6 +38,7 @@ import { NUMERIC_ERROR_VALUE } from "@epicurrents/core/util"
 import { PointerInteraction } from "#types/interface"
 import { presentedSensitivity, useEegContext } from "#app/modules/eeg"
 import { EegNavigationKey } from "../types"
+import { traceColor } from "../traceColor"
 import {
     NO_POINTER_BUTTON_DOWN,
     WEBGL_PLOT_LOST_EVENT,
@@ -349,16 +350,7 @@ export default defineComponent({
                     continue
                 }
                 const chanType = chan.modality
-                // A modality with no colour of its own (`sao2`, `misc` and any a montage introduces) is drawn in the
-                // default colour; without the fallback the destructuring below throws and no trace is drawn at all.
-                const [r, g, b, a] = (!useRaw && chanType
-                                    ? this.SETTINGS.trace.colorSides && chanType === 'eeg'
-                                      ? chan.laterality === 's' ? this.SETTINGS.trace.color.sin
-                                        : chan.laterality === 'd' ? this.SETTINGS.trace.color.dex
-                                        : chan.laterality === 'z' ? this.SETTINGS.trace.color.mid
-                                        : this.SETTINGS.trace.color[chanType]
-                                      : this.SETTINGS.trace.color[chanType as "eeg"/* Trick to avoid TS lint errors */]
-                                    : undefined) ?? this.SETTINGS.trace.color.default
+                const [r, g, b, a] = traceColor(chan, this.SETTINGS.trace, useRaw)
                 const color = new PlotColor(r, g, b, a)
                 const dispPol = resolveDisplayPolarity(chan.displayPolarity, this.SETTINGS.displayPolarity, 'up')
                 const sensitivity = chan.sensitivity || this.RESOURCE.sensitivity

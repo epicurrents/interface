@@ -1,0 +1,79 @@
+/**
+ * Unit tests for reading a spectrum against its falling background.
+ * @package    epicurrents/interface
+ * @copyright  2026 Sampsa Lohi
+ * @license    Apache-2.0
+ */
+
+import { describe, expect, it } from 'vitest'
+import { detrend, dominantPeak, elevatedBand, fitBackground } from '#app/views/biosignal/spectrum'
+
+const bins = Array.from({ length: 80 }, (_, i) => i*0.5)
+/** A 1/f² background, with power added at the given bins. */
+const spectrum = (extra: Record<number, number> = {}) => bins.map((f, i) => (f ? 1/(f*f) : 100) + (extra[i] ?? 0))
+
+describe('fitBackground', () => {
+    it('fits a power law to the window', () => {
+        const background = fitBackground(bins, spectrum(), 0.5, 30)
+        expect(background?.powerAt(2)).toBeCloseTo(0.25, 6)
+        expect(background?.powerAt(10)).toBeCloseTo(0.01, 6)
+    })
+
+    it('has no fit for a window with fewer than three bins', () => {
+        expect(fitBackground(bins, spectrum(), 10, 10.5)).toBeNull()
+    })
+})
+
+describe('dominantPeak', () => {
+    it('finds the bin rising above the background, not the window edge', () => {
+        // Some scatter, so the window has a spread to measure the rise against.
+        const psds = spectrum().map((p, i) => p*(1 + 0.05*Math.sin(i*1.7)))
+        psds[20] *= 4
+        expect(dominantPeak(bins, psds, fitBackground(bins, psds, 0.5, 30))).toBe(10)
+    })
+
+    it('has no peak on a smooth background', () => {
+        const psds = spectrum().map((p, i) => p*(1 + 0.05*Math.sin(i*1.7)))
+        expect(dominantPeak(bins, psds, fitBackground(bins, psds, 0.5, 30))).toBeNull()
+    })
+})
+
+describe('elevatedBand', () => {
+    const scatter = (i: number) => 1 + 0.05*Math.sin(i*1.7)
+
+    it('finds the band lifted above the background, with how far', () => {
+        const psds = spectrum().map((p, i) => p*scatter(i)*(bins[i] >= 8 && bins[i] < 13 ? 2 : 1))
+        const band = elevatedBand(bins, fitBackground(bins, psds, 0.5, 30), [4, 8, 13, 30])
+        expect(band?.index).toBe(2)
+        expect(band?.excess).toBeGreaterThan(1.5)
+    })
+
+    it('counts a narrow peak in a wide band at its full height', () => {
+        const psds = spectrum().map((p, i) => p*scatter(i))
+        // One bin of the beta band's 34 at 30 times the background.
+        psds[39] *= 30
+        const background = fitBackground(bins, psds, 0.5, 30)!
+        const band = elevatedBand(bins, background, [4, 8, 13, 30])
+        expect(band?.index).toBe(3)
+        // About (33 + 30)/34; a mean of the bins' log ratios would put it near 1.1.
+        expect(band?.excess).toBeGreaterThan(1.5)
+    })
+
+    it('has no band on a smooth background or without bands', () => {
+        const psds = spectrum().map((p, i) => p*scatter(i))
+        const background = fitBackground(bins, psds, 0.5, 30)
+        expect(elevatedBand(bins, background, [4, 8, 13, 30])).toBeNull()
+        expect(elevatedBand(bins, background, [])).toBeNull()
+    })
+})
+
+describe('detrend', () => {
+    it('removes a line and reads missing samples as lying on it', () => {
+        const data = new Float32Array([1, 3, NaN, 7, 9])
+        expect(Array.from(detrend(data))).toEqual([0, 0, 0, 0, 0])
+    })
+
+    it('returns zeros for a segment with no samples present', () => {
+        expect(Array.from(detrend(new Float32Array([NaN, NaN])))).toEqual([0, 0])
+    })
+})

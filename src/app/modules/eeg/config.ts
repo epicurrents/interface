@@ -302,6 +302,19 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
                 width: '5rem',
             },
             {
+                text: 'Channel survey options',
+                type: 'subtitle',
+                info: 'The channel survey shows the amplitude and dominant frequency of every channel beside the plot.',
+            },
+            {
+                component: 'settings-checkbox',
+                height: '2.5rem',
+                setting: 'eeg.tools.surveyRange.openPageOnLoad',
+                text: 'Open recordings with the channel survey measuring the visible page.',
+                type: 'setting',
+                width: '5rem',
+            },
+            {
                 text: 'Trend options',
                 type: 'subtitle',
                 info: (
@@ -699,6 +712,8 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         'trace.color.ekg': String,
         'trace.color.eog': String,
         'trace.colorSides': Boolean,
+        'tools.surveyRange.amplitudeMode': String,
+        'tools.surveyRange.openPageOnLoad': Boolean,
         'topogram.colorbar': Boolean,
         'topogram.colors.negative': String,
         'topogram.colors.neutral': String,
@@ -899,6 +914,11 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         report: {
             code: 'KeyR',
             key: 'r',
+            modKey: false,
+        },
+        survey: {
+            code: 'KeyS',
+            key: 's',
             modKey: false,
         },
         topogram: {
@@ -1115,6 +1135,13 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             dasharray: [8, 2],
             style: 'dashed',
             width: 1,
+        },
+        surveyRange: {
+            amplitudeMode: 'peak-to-peak',
+            color: [0.2, 0.5, 0.9, 0.12] as SettingsColor,
+            maxFrequency: 30,
+            minFrequency: 0.5,
+            openPageOnLoad: false,
         },
     },
     trace: {

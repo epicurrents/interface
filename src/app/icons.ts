@@ -76,6 +76,7 @@ import pause from '@material-symbols/svg-400/outlined/pause.svg?raw'
 import pip_exit from '@material-symbols/svg-400/outlined/pip_exit.svg?raw'
 import picture_in_picture_alt from '@material-symbols/svg-400/outlined/picture_in_picture_alt.svg?raw'
 import play_arrow from '@material-symbols/svg-400/outlined/play_arrow.svg?raw'
+import query_stats from '@material-symbols/svg-400/outlined/query_stats.svg?raw'
 import redo from '@material-symbols/svg-400/outlined/redo.svg?raw'
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw'
 import remove from '@material-symbols/svg-400/outlined/remove.svg?raw'
@@ -161,7 +162,8 @@ export const ICON_SVGS: Record<string, { outlined: string; filled?: string }> = 
     picture_in_picture_alt:         { outlined: picture_in_picture_alt },
     pip_exit:                       { outlined: pip_exit },
     play_arrow:                     { outlined: play_arrow },
-    redo:                           { outlined: redo },
+    query_stats:                    { outlined: query_stats },
+    redo:                          { outlined: redo },
     refresh:                        { outlined: refresh },
     remove:                         { outlined: remove },
     save:                           { outlined: save },
@@ -242,6 +244,7 @@ const FA_TO_MATERIAL: Record<string, string> = {
     'layer-group':                      'view_agenda',
     'link':                             'link',
     'link-slash':                       'link_off',
+    'magnifying-glass-chart':           'query_stats',
     'magnifying-glass-waveform':        'manage_search',
     'message-dots':                     'chat',
     'message-middle':                   'chat_bubble',

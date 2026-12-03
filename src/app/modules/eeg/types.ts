@@ -8,6 +8,7 @@
 import type { InterfaceSchema, } from '#types/interface'
 import type { CommonBiosignalInterfaceSettings, HotkeyProperties, RecursivePartial } from '#types/config'
 import type { ModuleConfiguration } from '#types/globals'
+import type { SurveyAmplitudeMode } from '#app/views/biosignal/channelSurvey'
 import type {
     BiosignalMontageGroupedTemplate,
     BiosignalMontageTemplate,
@@ -238,6 +239,8 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
         repeat: HotkeyProperties
         /** Hotkey to open the report window. */
         report: HotkeyProperties
+        /** Hotkey to toggle the channel survey cursor tool. */
+        survey: HotkeyProperties
         /** Hotkey to open the topogram tool window (if MNE is loaded). */
         topogram: HotkeyProperties
         /** Hotkeys to activate the user's pinned montages, in the order they were pinned. */
@@ -362,6 +365,19 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
         }
         /** Color values for each simultaneously displayed signal in the analysis tool. */
         signals: EegToolProperties[]
+        /** The channel survey: one range measured for amplitude and dominant frequency on every channel. */
+        surveyRange: {
+            /** How the amplitude is measured: peak to peak, or the root mean square around the mean. */
+            amplitudeMode: SurveyAmplitudeMode
+            /** Fill colour of the range; its edges are drawn in the same colour at full opacity. */
+            color: SettingsColor
+            /** Highest frequency the dominant frequency is looked for at, in Hz. */
+            maxFrequency: number
+            /** Lowest frequency the dominant frequency is looked for at, in Hz; above 0 to leave out DC. */
+            minFrequency: number
+            /** Whether a recording opens with the survey measuring the visible page. */
+            openPageOnLoad: boolean
+        }
     }
     trace: {
         color: {

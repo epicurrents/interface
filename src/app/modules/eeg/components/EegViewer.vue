@@ -27,7 +27,10 @@
                             v-on:select-channel="toggleChannelMenu"
                             v-on:toggle-channel="toggleChannelActive"
                         />
-                        <div ref="wrapper" class="main">
+                        <div ref="wrapper"
+                            class="main"
+                            :style="surveyReserveWidth ? `margin-right:${surveyReserveWidth}px` : ''"
+                        >
                             <!-- Highlights -->
                             <channel-highlights v-if="overlay"
                                 :overlay="overlay"
@@ -47,7 +50,7 @@
                                 class="plot"
                                 :dimensions="plotDimensions"
                                 :epochFocus="epochFocusRange"
-                                :globalDrag="activeCursorTool === 'annotate'"
+                                :globalDrag="activeCursorTool === 'annotate' || activeCursorTool === 'survey'"
                                 :overlay="overlay"
                                 :pxPerSecond="pxPerSecond"
                                 :secPerPage="secPerPage"
@@ -60,8 +63,8 @@
                                 v-on:loaded="resizeElements"
                                 v-on:mouse-click="handlePlotMouseClick"
                                 v-on:pointer-down="handlePointerdownOrAnnotate"
-                                v-on:pointer-drag="handlePlotPointerDrag"
-                                v-on:pointer-drag-cancel="handlePlotPointerDragCancel"
+                                v-on:pointer-drag="handleDragOrSurvey"
+                                v-on:pointer-drag-cancel="handleDragCancelOrSurvey"
                                 v-on:pointer-drag-end="handleDragEndOrAnnotate"
                                 v-on:pointer-up="handlePointerupOrAnnotate"
                                 v-on:plot-navigation="handlePlotNavigation"
@@ -119,6 +122,15 @@
                                 class="selection-bound"
                                 :style="selectionBoundStyles"
                             ></div>
+                            <survey-range v-if="survey.range && !surveyPage && overlay && viewReady"
+                                :borderLeft="borderWidth.left"
+                                :color="surveyColors.fill"
+                                :edgeColor="surveyColors.edge"
+                                :overlay="overlay"
+                                :pxPerSecond="pxPerSecond"
+                                :range="survey.range"
+                                v-on:update="handleSurveyRangeDrag"
+                            />
                             <!-- Cursors must come after the plot element to be placed on top of it -->
                             <vertical-cursors ref="cursors"
                                 :cascade="cascadeMontage"
@@ -127,6 +139,22 @@
                                 :viewRange="viewRange"
                                 v-on:main-cursor-position="handleMainCursorPosition"
                             ></vertical-cursors>
+                            <!-- The survey's measures, in the width taken from the plot for them or else laid over the
+                                 end of the plot, above the cursors and below the overlay that tracks drags and the
+                                 menus and editor that come after it. -->
+                            <survey-results v-if="surveyColumnShown"
+                                :amplitudeMode="survey.amplitudeMode"
+                                :labelOffset="surveyLabelOffset"
+                                :loading="survey.loading"
+                                :offPage="surveyOffPage"
+                                :rows="survey.rows"
+                                :scope="surveyPage ? 'page' : 'range'"
+                                :style="surveyReserveWidth ? `right:-${surveyReserveWidth}px` : ''"
+                                :width="SURVEY_COLUMN_WIDTH"
+                                v-on:show-range="showSurveyRange"
+                                v-on:toggle-mode="toggleSurveyAmplitudeMode"
+                                v-on:toggle-scope="toggleSurveyScope"
+                            />
                             <viewer-overlay ref="overlay"
                             ></viewer-overlay>
                             <context-menu v-if="contextMenu"
@@ -347,6 +375,7 @@ import type {
     BiosignalChannel,
     ChannelPositionProperties,
     MontageChannel,
+    SettingsColor,
 } from '@epicurrents/core/types'
 import type { SignalSelectionLimit } from '#types/interface'
 import { channelLayoutFromSettings, isChannelLayoutSetting } from '#app/views/biosignal/channelLayout'
@@ -358,6 +387,8 @@ import { useBiosignalLayout } from '#app/views/biosignal/useBiosignalLayout'
 import { useBiosignalNavigation } from '#app/views/biosignal/useBiosignalNavigation'
 import { TREND_REGISTRY } from '../trends'
 import { useBiosignalPointer } from '#app/views/biosignal/useBiosignalPointer'
+import { MIN_SURVEY_LENGTH, useChannelSurvey } from '#app/views/biosignal/useChannelSurvey'
+import { isChromatic, traceColor } from '../traceColor'
 import type { ContextMenuContext } from '#types/interface'
 import { EegEvent, getHomologousElectrode, HED_STANDARD, loadHedScoreIndex } from '@epicurrents/eeg-module'
 import type { PlotSelection } from '#app/views/biosignal/types'
@@ -422,6 +453,8 @@ import EegTrend from './EegTrend.vue'
 import FindingPicker from './overlays/FindingPicker.vue'
 import PlotYAxis from '#app/views/biosignal/plots/PlotYAxis.vue'
 import SplitPanelView from '#root/src/app/views/SplitPanelView.vue'
+import SurveyRange from '#app/views/biosignal/overlays/SurveyRange.vue'
+import SurveyResults from '#app/views/biosignal/overlays/SurveyResults.vue'
 import TimescaleGrid from '#app/views/biosignal/overlays/TimescaleGrid.vue'
 import VerticalCursors from '#app/views/biosignal/overlays/VerticalCursors.vue'
 import ViewerOverlay, { type PointerEventOverlay } from '#app/overlays/PointerEventOverlay.vue'
@@ -446,6 +479,8 @@ type CopyTarget = {
     range: number[]
 }
 
+/** Width of the channel survey's column of measures over the end of the plot, in pixels. */
+const SURVEY_COLUMN_WIDTH = 140
 const NAVIGATOR_MIN_HEIGHT = 75   // natural navigator strip height (px)
 const TREND_MIN_HEIGHT = 40       // below this the strip auto-hides; navigator takes full slot
 const TREND_SUPERIMPOSE_HEIGHT = 80  // below this the strip forces 'superimposed' display
@@ -480,6 +515,8 @@ export default defineComponent({
         MontageGroupsSidebar,
         PlotYAxis,
         SplitPanelView,
+        SurveyRange,
+        SurveyResults,
         TimescaleGrid,
         VerticalCursors,
         ViewerOverlay,
@@ -622,6 +659,51 @@ export default defineComponent({
         const unsubscribeUserMontages = ref(null as (() => void) | null)
         // ── Composable setup ─────────────────────────────────────────────────
         const eegCtx = useEegContext(store, 'EegViewer')
+        const channelSurvey = useChannelSurvey(
+            eegCtx.RESOURCE,
+            () => {
+                // A host may supply settings without `tools.surveyRange`; the defaults stand in so the viewer mounts.
+                const survey = eegCtx.SETTINGS.tools.surveyRange as Partial<typeof eegCtx.SETTINGS.tools.surveyRange>
+                return {
+                    amplitude: survey?.amplitudeMode === 'rms' ? 'rms' : 'peak-to-peak',
+                    bands: eegCtx.SETTINGS.frequencyBands,
+                    maxFrequency: survey?.maxFrequency ?? 30,
+                    minFrequency: survey?.minFrequency ?? 0.5,
+                }
+            },
+            'EegViewer',
+            // A row is shown in its channel's trace colour, where the trace has one.
+            (channel) => {
+                const color = traceColor(channel, eegCtx.SETTINGS.trace, !eegCtx.RESOURCE.activeMontage)
+                return isChromatic(color) ? settingsColorToRgba(color, 1) : null
+            },
+            // EEG rhythms and amplitudes are what the survey's measures are read as, and MEG sensors are read alike;
+            // other signals show none.
+            (channel) => channel.modality === 'eeg' || channel.modality === 'meg',
+        )
+        /**
+         * A survey range being drawn on the plot, with the range it replaces, which is restored when the drag is
+         * cancelled or too short; null while none is drawn.
+         */
+        const surveyDrag = ref(null as null | { replaces: [number, number] | null })
+        /** Bumped when the drawn view moves, since the resource's view start is not reactive. */
+        const displayViewVersion = ref(0)
+        /**
+         * Whether the survey measures the visible page, its column fixed in place with the cursor tool left free,
+         * rather than a range drawn with the survey tool.
+         */
+        const surveyPage = ref(false)
+        /** Whether the survey's column is shown: while the survey tool is on or the survey measures the page. */
+        const surveyColumnShown = computed(() => activeCursorTool.value === 'survey' || surveyPage.value)
+        // With a fixed page length the column takes its width from the plot, which fits the page into what is left, so
+        // that the page keeps its length and its boundaries.
+        const surveyReserveWidth = computed(() => surveyColumnShown.value && secPerPage.value ? SURVEY_COLUMN_WIDTH : 0)
+        // With a physical timescale the column lies over the end of the plot instead, which leaves the timescale as it
+        // is and hides that end of the page, so paging steps by what is left uncovered.
+        const plotCoverWidth = computed(() => {
+            return surveyColumnShown.value && !secPerPage.value ? SURVEY_COLUMN_WIDTH : 0
+        })
+        const plotXOffset = computed(() => yAxisWidth.value + surveyReserveWidth.value)
         const layout = useBiosignalLayout(
             eegCtx.SETTINGS,
             viewerSize,
@@ -630,10 +712,11 @@ export default defineComponent({
             sidebarWidth,
             { plot, navigator },
             cursors as Ref<{ updateCursors(): void } | undefined>,
-            yAxisWidth,
+            plotXOffset,
             navigatorHeight,
             cmPerSec,
             () => (store.state as any).INTERFACE.app.screenPPI,
+            plotCoverWidth,
         )
         const { borderWidth, pxPerSecond, viewRange, visibleRange } = layout
         // Navigator-side range: the seconds of the recording currently on screen across the *whole*
@@ -716,7 +799,7 @@ export default defineComponent({
                 'userMontage1', 'userMontage2', 'userMontage3', 'userMontage4', 'userMontage5', 'userMontage6',
                 'userMontage7', 'userMontage8', 'userMontage9',
                 'annotation', 'examine', 'fft', 'inspect', 'montage1', 'montage2', 'montage3',
-                'montage4', 'montageRotate', 'notch', 'repeat', 'report', 'topogram',
+                'montage4', 'montageRotate', 'notch', 'repeat', 'report', 'survey', 'topogram',
             ],
             eegCtx.SETTINGS,
             () => (store.state as any).INTERFACE.app.reservedKeys,
@@ -850,6 +933,13 @@ export default defineComponent({
             hotkeyEvents: keyboard.hotkeyEvents,
             modKey: keyboard.modKey,
             ...pointer,
+            ...channelSurvey,
+            displayViewVersion,
+            surveyDrag,
+            surveyColumnShown,
+            surveyPage,
+            surveyReserveWidth,
+            SURVEY_COLUMN_WIDTH,
         }
     },
     watch: {
@@ -863,6 +953,12 @@ export default defineComponent({
         stampName (name: string) {
             this.$store.dispatch('eeg.set-annotation-stamp', name || null)
         },
+        // The plot is laid out again in the width left to it once the column has taken or returned its own.
+        surveyReserveWidth () {
+            this.$nextTick(() => {
+                this.resizeElements()
+            })
+        },
         viewerSize (value) {
             if (!this.viewReady && value[0] > 0 && value[1] > 0) {
                 this.viewReady = true
@@ -873,6 +969,10 @@ export default defineComponent({
             // resizeElements updates plotDimensions and recomputes pxPerSecond
             // atomically; see useBiosignalLayout.ts.
             this.resizeElements()
+        },
+        // The page survey measures what is left of the page uncovered, which a resize or the sidebar changes.
+        visibleRange () {
+            this.measureSurveyPage('dragging')
         },
     },
     computed: {
@@ -957,6 +1057,26 @@ export default defineComponent({
                 this.SETTINGS.annotations.classes,
                 label => this.$t(label),
             )
+        },
+        /** The survey range's fill, and its edges in the same colour at full opacity. */
+        surveyColors (): { edge: string, fill: string } {
+            const color = this.SETTINGS.tools.surveyRange?.color ?? [0.2, 0.5, 0.9, 0.12] as SettingsColor
+            return { edge: settingsColorToRgba(color, 1), fill: settingsColorToRgba(color) }
+        },
+        /** Distance above a channel's baseline where its survey row starts, in pixels, to match the label column. */
+        surveyLabelOffset (): number {
+            return 12 - (this.SETTINGS.border.bottom?.width || 0) - (this.SETTINGS.border.top?.width || 0)
+        },
+        /** Whether none of the survey range is on the drawn page. */
+        surveyOffPage (): boolean {
+            void this.displayViewVersion
+            const range = this.survey.range
+            if (!range || this.surveyPage) {
+                return false
+            }
+            // What the column and the sidebar cover is not on the page.
+            const start = this.RESOURCE.displayViewStart
+            return range[1] <= start || range[0] >= start + this.visibleRange
         },
         sidebarTabs (): string[] {
             return this.RESOURCE.annotationsLocked
@@ -1148,6 +1268,16 @@ export default defineComponent({
          */
         activeMontageChanged () {
             this.hideAllOverlayElements()
+            // The survey's rows follow the montage's channels; a cascade montage does not take a survey.
+            if (this.RESOURCE.activeMontage?.isCascade && (this.activeCursorTool === 'survey' || this.surveyPage)) {
+                this.surveyPage = false
+                this.clearSurvey()
+                if (this.activeCursorTool === 'survey') {
+                    this.$store.dispatch('eeg.set-cursor-tool', null)
+                }
+            } else {
+                this.measureSurvey()
+            }
             // Bump the reactive trigger that `cascadeMontage` reads, so the computed (and the
             // `v-if`-gated cascade overlays) re-evaluate against the new active montage. Without
             // this the cached value sticks across the switch and overlays from the previous
@@ -1355,6 +1485,7 @@ export default defineComponent({
             }
             this.plot?.refreshTraces()
             this.yaxis?.resizeElements()
+            this.refreshSurveyRows()
             this.channelsChanged++
         },
         /**
@@ -1708,10 +1839,68 @@ export default defineComponent({
          * @param event - The plot's drag-end event.
          */
         handleDragEndOrAnnotate (event: CustomEvent) {
+            if (this.surveyDrag) {
+                const range = this.survey.range
+                this.endSurveyDrag(!!range && range[1] - range[0] >= MIN_SURVEY_LENGTH)
+                return
+            }
             this.handlePlotPointerDragEnd(event)
             if (event.detail.pointerButton === 0 && !this.ctrlHeld) {
                 this.annotateSelections()
             }
+        },
+        /**
+         * Cancel a drag, putting back the survey range a drag with the survey tool replaced.
+         */
+        handleDragCancelOrSurvey () {
+            if (this.surveyDrag) {
+                this.endSurveyDrag(false)
+                return
+            }
+            this.handlePlotPointerDragCancel()
+        },
+        /**
+         * End drawing a survey range: keep the range drawn and measure it at once, or put back the range it replaced.
+         * @param keep - Whether the range drawn is kept.
+         */
+        endSurveyDrag (keep: boolean) {
+            const replaces = this.surveyDrag?.replaces ?? null
+            this.surveyDrag = null
+            this.cursors?.enable()
+            if (keep) {
+                this.measureSurvey()
+            } else if (replaces) {
+                this.setSurveyRange(replaces[0], replaces[1])
+            } else {
+                this.clearSurvey()
+            }
+        },
+        /**
+         * Follow a drag on the plot. With the survey tool, a drag with the main button draws a new survey range in
+         * place of the one there is, measured as it is drawn.
+         * @param event - The plot's drag event.
+         */
+        handleDragOrSurvey (event: CustomEvent) {
+            const { detail } = event
+            if (this.activeCursorTool !== 'survey' || (!this.surveyDrag && detail.pointerButton !== 0)) {
+                this.handlePlotPointerDrag(event)
+                return
+            }
+            if (!this.surveyDrag) {
+                const replaces = this.survey.range ? [...this.survey.range] as [number, number] : null
+                this.surveyDrag = { replaces }
+                this.cursors?.disable()
+            }
+            this.setSurveyRange(detail.startPos, detail.position, 'dragging')
+        },
+        /**
+         * Move the survey range where a drag of the range or of one of its edges puts it.
+         * @param start - Start of the range in recording seconds.
+         * @param end - End of the range in recording seconds.
+         * @param done - Whether the drag ended, when the range is measured at once rather than after a pause.
+         */
+        handleSurveyRangeDrag (start: number, end: number, done: boolean) {
+            this.setSurveyRange(start, end, done ? 'now' : 'dragging')
         },
         /**
          * Annotate at a second quick click, which the plot reports as a double click, or handle it as usual without the
@@ -1859,6 +2048,9 @@ export default defineComponent({
                 } else if (this.isHotkeyMatch('inspect', event)) {
                     this.toggleCursorTool('inspect')
                     this.hotkeyEvents.inspect = false
+                } else if (this.isHotkeyMatch('survey', event)) {
+                    this.toggleCursorTool('survey')
+                    this.hotkeyEvents.survey = false
                 } else if (this.isHotkeyMatch('notch', event) && this.SETTINGS.notchDefaultFrequency) {
                     if (this.RESOURCE.filters.notch) {
                         // If notch filter is active, disable.
@@ -2242,17 +2434,89 @@ export default defineComponent({
         },
         /**
          * Follow the module's active cursor tool, restyling the plot surfaces to match. Stamping is done with the
-         * annotate tool and ends with it.
+         * annotate tool and ends with it. A survey of a range lasts as long as the survey tool, and a survey of the
+         * page outlasts any tool but the survey tool, which turns it back to a range to draw.
          */
         cursorToolChanged () {
             const tool = this.getFieldValue(`${this.SCOPE}.cursor-tool`) as string | null
-            const cursor = tool === 'inspect' ? 'zoom-in' : tool === 'annotate' ? 'crosshair' : 'initial'
+            if (tool === 'survey' && this.cascadeMontage) {
+                // A cascade's rows are not channels, so it takes no survey.
+                this.$store.dispatch('eeg.set-cursor-tool', null)
+                return
+            }
+            const cursor = tool === 'inspect' ? 'zoom-in'
+                         : tool === 'annotate' || tool === 'survey' ? 'crosshair'
+                         : 'initial'
             this.overlay.style.cursor = cursor
             this.plot.$el.style.cursor = cursor
             this.activeCursorTool = tool
             if (tool !== 'annotate') {
                 this.stamping = null
             }
+            if (tool === 'survey' && this.surveyPage) {
+                this.surveyPage = false
+                this.clearSurvey()
+            } else if (tool !== 'survey' && !this.surveyPage) {
+                this.surveyDrag = null
+                this.clearSurvey()
+            }
+        },
+        /**
+         * Measure the visible page again while the survey measures the page, at once or once the view has rested a
+         * moment. What the column and the sidebar cover is not on the page.
+         * @param when - When to measure the page.
+         */
+        measureSurveyPage (when: 'now' | 'dragging') {
+            if (!this.surveyPage || !this.visibleRange) {
+                return
+            }
+            const start = this.RESOURCE.displayViewStart
+            this.setSurveyRange(start, start + this.visibleRange, when)
+        },
+        /** Bring the survey range into view, centred on the page where it fits. */
+        showSurveyRange () {
+            const range = this.survey.range
+            if (!range) {
+                return
+            }
+            const margin = Math.max(0, (this.visibleRange - (range[1] - range[0]))/2)
+            this.RESOURCE.viewStart = Math.max(Math.floor(range[0] - margin), 0)
+        },
+        /**
+         * Make the survey measure the visible page, fixing its column in place and freeing the cursor tool. A cascade
+         * montage takes no survey.
+         */
+        startSurveyPage () {
+            if (this.cascadeMontage) {
+                return
+            }
+            this.surveyDrag = null
+            this.surveyPage = true
+            if (this.activeCursorTool === 'survey') {
+                this.$store.dispatch('eeg.set-cursor-tool', null)
+            }
+            this.measureSurveyPage('now')
+        },
+        /** Measure the survey again, as its settings changed. */
+        surveySettingsChanged () {
+            this.measureSurvey()
+        },
+        /** Switch the survey between measuring the visible page and a range drawn with the survey tool. */
+        toggleSurveyScope () {
+            if (this.surveyPage) {
+                // Taking up the survey tool turns the page survey into a range to draw.
+                this.$store.dispatch('eeg.set-cursor-tool', 'survey')
+            } else {
+                this.startSurveyPage()
+            }
+        },
+        /** Switch the survey between peak-to-peak and RMS amplitude, which is remembered as the user's setting. */
+        toggleSurveyAmplitudeMode () {
+            const mode = this.survey.amplitudeMode === 'rms' ? 'peak-to-peak' : 'rms'
+            this.$store.dispatch('set-settings-value', {
+                field: `${this.SCOPE}.tools.surveyRange.amplitudeMode`,
+                value: mode,
+            })
         },
         /**
          * Open the menu of an event at the pointer, closing what else is open on the plot.
@@ -2411,6 +2675,8 @@ export default defineComponent({
             }
         },
         viewStartUpdated () {
+            this.displayViewVersion++
+            this.measureSurveyPage('dragging')
             this.updateDragElement()
             this.updateHighlights()
             if (this.RESOURCE.videos.length) {
@@ -2543,6 +2809,15 @@ export default defineComponent({
         // that happened to set it. `trend-visible` covers the toggle as well: it goes through the
         // same setter and so reports the same change.
         this.addPropertyChangeHandler(`${this.SCOPE}.cursor-tool`, this.cursorToolChanged)
+        // The viewer opens with the page survey when the user has asked for it, unless its montage is a cascade.
+        if ((this.SETTINGS.tools.surveyRange as Partial<typeof this.SETTINGS.tools.surveyRange>)?.openPageOnLoad) {
+            this.startSurveyPage()
+        }
+        this.addPropertyChangeHandler(`${this.SCOPE}.tools.surveyRange`, this.surveySettingsChanged)
+        // The survey's rows are shown in their channels' trace colours.
+        this.addPropertyChangeHandler(`${this.SCOPE}.trace`, this.refreshSurveyRows)
+        // Filters are in place by the time they are announced, so a survey measured on the change reads them.
+        this.RESOURCE.onPropertyChange('filters', this.measureSurvey, this.ID)
         this.addPropertyChangeHandler(`${this.SCOPE}.open-sidebar`, this.openSidebarChanged)
         this.addPropertyChangeHandler(`${this.SCOPE}.report-open`, this.reportOpenChanged)
         this.addPropertyChangeHandler(`${this.SCOPE}.montage-editor`, this.montageEditorChanged)
@@ -2596,6 +2871,8 @@ export default defineComponent({
         }
         // A view following the events under the cursor learns that the cursor is gone.
         this.cursorEvents.clear()
+        // A survey belongs to the recording on view, and a measuring still waiting must not outlive the viewer.
+        this.clearSurvey()
         // Clear possible undo and redo state.
         this.$store.commit('set-redoable-action', false)
         this.$store.commit('set-undoable-action', false)

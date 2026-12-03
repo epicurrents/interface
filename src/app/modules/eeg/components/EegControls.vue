@@ -157,6 +157,20 @@ export default defineComponent({
                 value: false,
                 version: 0,
             },
+            // Channel survey tool toggle.
+            {
+                id: 'survey',
+                align: 'right',
+                iconName: 'magnifying-glass-chart',
+                joinLeft: true,
+                joinRight: true,
+                label: T('Survey amplitude and frequency on every channel', 'EegControls'),
+                onclick: ['eeg.set-cursor-tool', 'survey'],
+                reloadOn: ['property:eeg.cursor-tool'],
+                type: 'on-off',
+                value: false,
+                version: 0,
+            },
             // Annotate tool toggle.
             {
                 id: 'annotate',
@@ -528,6 +542,21 @@ export default defineComponent({
                     'eeg.set-cursor-tool',
                     isActive ? null : 'inspect',
                 ]
+                c.version++
+            }
+            if (wants('survey')) {
+                const c = control('survey')
+                const isActive = this.$interface.store.modules.get('eeg')!.cursorToolActive === 'survey'
+                c.value = isActive
+                c.onclick = [
+                    'eeg.set-cursor-tool',
+                    isActive ? null : 'survey',
+                ]
+                c.label = isActive
+                    ? this.$t(
+                        'Surveying: drag across the plot for a range, then drag its edges or the range to move it'
+                    )
+                    : this.$t('Survey amplitude and frequency on every channel')
                 c.version++
             }
             if (wants('report')) {

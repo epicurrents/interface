@@ -98,8 +98,7 @@ import ExamineTool from '#app/views/biosignal/tools/ExamineTool.vue'
 import FftTool from '#app/views/biosignal/tools/FftTool.vue'
 import SignalCropTool from '#app/views/biosignal/tools/SignalCropTool.vue'
 import { PlotSelection } from '#app/views/biosignal/types'
-
-const MAX_COMPARE_SELECTIONS = 3
+import { chooseCompareSelections, openedCompareIndex } from '#app/views/biosignal/compareSelections'
 
 type AnalysisTraceSelections = Required<PlotTraceSelection>
 type PanelTabProps = {
@@ -148,9 +147,10 @@ export default defineComponent({
         FftTool,
         SignalCropTool,
     },
-    setup (props) {
+    setup () {
         const store = useStore()
-        const activeIdx = ref(Math.min(props.selectedIdx, MAX_COMPARE_SELECTIONS - 1))
+        // Set to the opened selection's place among the compared ones before mount.
+        const activeIdx = ref(0)
         const activeTab = ref('')
         const tabs = reactive([
             { code: 'fft', label: 'FFT', requireChannel: true, requireSignal: true, showLegend: true },
@@ -183,21 +183,9 @@ export default defineComponent({
         }
     },
     computed: {
+        /** The selections compared; `activeIdx` indexes this list, never `selections`. */
         compareSelections (): AnalysisTraceSelections[] {
-            const selectionsWithChannel = this.selections.filter(s => s.channel) as AnalysisTraceSelections[]
-            const showChannels = [] as AnalysisTraceSelections[]
-            let activeIncluded = this.selectedIdx < MAX_COMPARE_SELECTIONS
-            for (const selection of selectionsWithChannel) {
-                if (activeIncluded || showChannels.length < MAX_COMPARE_SELECTIONS - 1) {
-                    showChannels.push(selection)
-                } else if (showChannels.length === MAX_COMPARE_SELECTIONS - 1) {
-                    showChannels.push(selectionsWithChannel[this.selectedIdx])
-                }
-                if (showChannels.length >= MAX_COMPARE_SELECTIONS) {
-                    break
-                }
-            }
-            return showChannels
+            return chooseCompareSelections(this.selections, this.selectedIdx) as AnalysisTraceSelections[]
         },
         isVisible (): boolean {
             return (this.panelWidth > 0) && (this.panelHeight > 0)
@@ -247,11 +235,11 @@ export default defineComponent({
         },
         shouldShowTab (tab: PanelTabProps) {
             if (tab.requireChannel) {
-                if (!this.selections.length || !this.selections[this.activeIdx]?.channel) {
+                if (!this.compareSelections[this.activeIdx]?.channel) {
                     return false
                 }
             }
-            if (tab.requireSignal && !this.selections[this.activeIdx]?.signal) {
+            if (tab.requireSignal && !this.compareSelections[this.activeIdx]?.signal) {
                 return false
             }
             return true
@@ -271,6 +259,7 @@ export default defineComponent({
             'add-component-styles',
             { component: this.$options.name, styles: this.$options.__scopeId }
         )
+        this.activeIdx = openedCompareIndex(this.selections, this.selectedIdx, this.compareSelections)
     },
     mounted () {
         this.rso = new ResizeObserver(this.resize)
