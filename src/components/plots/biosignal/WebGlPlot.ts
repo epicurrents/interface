@@ -10,11 +10,10 @@
 import type {
     BiosignalPlot,
     BiosignalTrace,
-    BiosignalTraceColorSegment,
-    BiosignalTraceRange,
     WebGlCompatibleColor,
     WebGlPlotConfig,
 } from '#types/plot'
+import { traceDrawSpans, traceVerticalTransform } from '#util/trace-geometry'
 import { Log } from 'scoped-event-log'
 import PlotColor from './PlotColor'
 
@@ -50,21 +49,6 @@ export default class WebGlPlot implements BiosignalPlot {
             context?.getExtension('WEBGL_lose_context')?.loseContext()
         }
         return WebGlPlot._available
-    }
-
-    /**
-     * The vertical scale and offset, in clip space, that draw a range-mode trace: the lower value of `range` at the
-     * bottom of its band and the upper at the top, so a channel read against a fixed scale (SpO2 between 50 and 100 %)
-     * or one not centred on its isoelectric line (an ECG) fills its band. Polarity does not apply; the range names its
-     * bottom and top.
-     * @param range - The band and the values that span it.
-     * @returns `[scale, offset]` such that a value `v` is drawn at `scale*v + offset`.
-     */
-    static rangeTransform (range: BiosignalTraceRange): [number, number] {
-        const [low, high] = range.values
-        // Clip space runs from -1 at the bottom to 1 at the top.
-        const scale = 2*(range.top - range.bottom)/(high - low)
-        return [scale, (2*range.bottom - 1) - scale*low]
     }
 
     protected _background: WebGlCompatibleColor
@@ -200,46 +184,6 @@ export default class WebGlPlot implements BiosignalPlot {
     }
 
     /**
-     * Draw a single trace as a sequence of colour segments.
-     *
-     * Each segment is one `LINE_STRIP` span in its own colour; vertex ranges
-     * between segments (and before the first / after the last) fall back to the
-     * trace's base colour. Consecutive spans share their boundary vertex so the
-     * rendered line stays continuous across colour changes.
-     * @param applyColor - Sets the fragment colour uniform, honouring trace opacity.
-     */
-    protected _drawSegmentedLine (
-        gl: WebGLRenderingContext,
-        line: BiosignalTrace,
-        segments: BiosignalTraceColorSegment[],
-        applyColor: (color: WebGlCompatibleColor) => void,
-    ) {
-        const last = line.pointCount - 1
-        if (last < 1) {
-            return
-        }
-        const drawSpan = (from: number, to: number, color: WebGlCompatibleColor) => {
-            // A LINE_STRIP of a single vertex renders nothing; skip empty spans.
-            if (to <= from) {
-                return
-            }
-            applyColor(color)
-            gl.drawArrays(gl.LINE_STRIP, from, to - from + 1)
-        }
-        let cursor = 0
-        for (const segment of segments) {
-            const start = Math.max(cursor, Math.min(last, Math.round(segment.start)))
-            const end = Math.max(start, Math.min(last, Math.round(segment.end)))
-            // Base-coloured gap before this segment.
-            drawSpan(cursor, start, line.color)
-            drawSpan(start, end, segment.color)
-            cursor = Math.max(cursor, end)
-        }
-        // Base-coloured remainder after the last segment.
-        drawSpan(cursor, last, line.color)
-    }
-
-    /**
      * Initialize the line drawing program.
      * @returns void
      */
@@ -300,12 +244,7 @@ export default class WebGlPlot implements BiosignalPlot {
             const uScale = gl.getUniformLocation(this._program, 'uScale')
             const uOffset = gl.getUniformLocation(this._program, 'uOffset')
             // WebGL native canvas scale is from -1 to 1 = 2.
-            const [yScale, yOffset] = line.range
-                                    ? WebGlPlot.rangeTransform(line.range)
-                                    : [
-                                        2*10**line.scale/(this.heightInSensRefUnits*line.sensitivity)*line.polarity,
-                                        line.offset*2 - 1,
-                                    ]
+            const [yScale, yOffset] = traceVerticalTransform(line, this.heightInSensRefUnits)
             gl.uniformMatrix2fv(
                 uScale,
                 false,
@@ -332,19 +271,11 @@ export default class WebGlPlot implements BiosignalPlot {
                     gl.uniform4fv(uColor, color.array)
                 }
             }
-            // Upload the trace coordinates once; colour segments only change the draw calls.
+            // Upload the trace coordinates once; a change of colour only adds a draw call.
             gl.bufferData(gl.ARRAY_BUFFER, line.xy, gl.STREAM_DRAW)
-            const segments = line.colorSegments
-            if (!segments?.length) {
-                const first = line.drawSpan ? Math.max(0, line.drawSpan[0]) : 0
-                const end = line.drawSpan ? Math.min(line.pointCount, line.drawSpan[1]) : line.pointCount
-                // A single vertex is no line, and a LINE_STRIP of one renders nothing anyway.
-                if (end - first >= 2) {
-                    applyColor(line.color)
-                    gl.drawArrays(gl.LINE_STRIP, first, end - first)
-                }
-            } else {
-                this._drawSegmentedLine(gl, line, segments, applyColor)
+            for (const span of traceDrawSpans(line)) {
+                applyColor(span.color)
+                gl.drawArrays(gl.LINE_STRIP, span.first, span.count)
             }
         }
     }

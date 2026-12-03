@@ -195,6 +195,15 @@ export type BiosignalTraceColorSegment = {
     /** First vertex index of the span (inclusive). */
     start: number
 }
+/** A run of consecutive vertices of a trace drawn as one line in one colour. */
+export type BiosignalTraceDrawSpan = {
+    /** Colour of the run. */
+    color: WebGlCompatibleColor
+    /** Number of vertices in the run. */
+    count: number
+    /** Index of the first vertex of the run. */
+    first: number
+}
 /** The band a range-mode trace fills and the values that span it. */
 export type BiosignalTraceRange = {
     /** Bottom of the band as a fraction of the plot height, from the plot bottom. */

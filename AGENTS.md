@@ -36,7 +36,7 @@ src/
     footers/              # AppFooter, SystemFooter, FooterMenu
     controls/             # ButtonControl, DropdownControl, OnOffControl (toolbar)
   components/
-    plots/biosignal/      # CanvasPlot, WebGlPlot — hardware-accelerated signal rendering
+    plots/biosignal/      # WebGlPlot (hardware-accelerated signal rendering), CanvasPlot (2D canvas)
     report/               # DynamicReportForm, FormParser, SchemaManager (structured reporting)
   store/                  # Vuex store: index, actions, mutations
   i18n/                   # English + Finnish translations
@@ -47,7 +47,7 @@ src/
 ```
 
 Signal rendering uses two strategies:
-- `CanvasPlot` — 2D Canvas API fallback
+- `CanvasPlot` — 2D Canvas API; draws the same traces
 - `WebGlPlot` / `WebGlPlotTrace` — WebGL hardware-accelerated (default)
 
 ---
@@ -220,9 +220,24 @@ void main() { gl_FragColor = uColor; }
 - `ampScale = 2 × 10^scale / (heightInSensRefUnits × sensitivity)` — maps physical amplitude to NDC
 - `uOffset.y = baseline * 2 - 1` — positions channel vertically (NDC: -1 = bottom, 1 = top)
 - `gl.bufferData(ARRAY_BUFFER, line.xy, STREAM_DRAW)` — uploads interleaved [x, y] pairs
-- `gl.drawArrays(LINE_STRIP, 0, length)` — draws as a connected line
+- `gl.drawArrays(LINE_STRIP, first, count)` — one call per run of vertices in one colour
+
+The scale and offset come from `traceVerticalTransform` and the runs from `traceDrawSpans`, both in [util/trace-geometry.ts](src/util/trace-geometry.ts). Both plots call them, so a change to where a value lands or to how colour segments and the draw span cut a trace is made there and holds for both.
 
 **Blend mode**: `SRC_COLOR × DST_COLOR` (multiply) — overlapping traces from different channels darken each other naturally.
+
+### `CanvasPlot.ts` — 2D canvas line renderer
+
+Source: [src/components/plots/biosignal/CanvasPlot.ts](src/components/plots/biosignal/CanvasPlot.ts)
+
+Draws the traces a `WebGlPlot` draws, from the same clip-space points: `_updateLines()` clears the canvas, maps each point to a pixel and strokes one path per run of `traceDrawSpans`. It differs from the WebGL plot in four ways:
+
+- **Line width**: `lineWidth` is the trace's `width` in CSS pixels, which WebGL ignores.
+- **Pixel density**: the backing store is the canvas's CSS size times `devicePixelRatio`. `pxPerSensRefUnit` stays in CSS pixels, so `heightInSensRefUnits` divides the backing height by the ratio.
+- **Blending**: strokes are drawn over each other with their alpha, not multiplied. A trace with an opacity below one is stroked at that opacity, first.
+- **Smoothing**: a 2D context smooths every stroke, so `antialias` is recorded in `configParams` and changes nothing.
+
+Giving a canvas a size erases it, so `resetViewport()`, `resetWidth()` and `recreate()` draw the traces again.
 
 **Trace x-geometry is TIME-based, and must stay that way.** `WebGlPlotTrace.initData` positions each datapoint at its offset from the view start as a fraction of the view duration:
 
