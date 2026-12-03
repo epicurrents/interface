@@ -10,13 +10,14 @@
                     <div class="label">{{ row.label }}</div>
                     <wa-switch v-for="side of row.sides" :key="`${side.laterality}-${rowsVersion}`"
                         :checked="side.enabled"
+                        :disabled="pending"
                         size="s"
                         @change="groupSwitched(row.name, side.laterality, $event)"
                     >{{ sideLabel(side.laterality, row.sides.length) }}</wa-switch>
                 </div>
             </wa-scroller>
             <div class="actions">
-                <wa-button appearance="plain" :disabled="allShown" size="s" @click="showAll">
+                <wa-button appearance="plain" :disabled="allShown || pending" size="s" @click="showAll">
                     {{ $t('Show all groups') }}
                 </wa-button>
             </div>
@@ -28,7 +29,8 @@
 /**
  * Sidebar listing the channel groups of the active montage, where the reader shows and hides them. The two sides of a
  * homologous pair share a row, their switches in the montage's side order. A montage built from a flat template has no
- * groups, and the sidebar says so.
+ * groups, and the sidebar says so. A change rebuilds the montage's channels, so the switches wait for one to finish
+ * before they take the next.
  * @package    epicurrents/interface
  * @copyright  2026 Sampsa Lohi
  * @license    Apache-2.0
@@ -51,11 +53,14 @@ export default defineComponent({
     name: 'MontageGroupsSidebar',
     setup () {
         const context = useBiosignalContext(useStore())
+        // A change the montage is still carrying out.
+        const pending = ref(false)
         const rows = ref([] as GroupRow[])
         // A switch the reader moved keeps its own state while its binding stays the same, as it does when a change is
         // refused, so the switches are made anew each time the rows are read.
         const rowsVersion = ref(0)
         return {
+            pending,
             rows,
             rowsVersion,
             ...context,
@@ -76,12 +81,20 @@ export default defineComponent({
             return T(key, this.$options.name, params, capitalized)
         },
         groupSwitched (name: string, laterality: BiosignalLaterality, event: Event) {
+            const montage = this.RESOURCE.activeMontage
+            if (this.pending || !montage) {
+                // The switch moved anyway, so the rows are read back to put it where the montage has it.
+                this.updateRows()
+                return
+            }
             const enabled = (event.target as HTMLInputElement).checked
             const side = laterality === 's' || laterality === 'd' ? laterality : undefined
-            this.RESOURCE.activeMontage?.setGroupEnabled(name, enabled, side).catch((e: unknown) => {
+            this.pending = true
+            montage.setGroupEnabled(name, enabled, side).catch((e: unknown) => {
                 Log.error(`Showing or hiding the channel group '${name}' failed.`, this.$options.name!,
                           e instanceof Error ? e : new Error(String(e)))
             }).finally(() => {
+                this.pending = false
                 // A refused change leaves the switch where the reader put it, so the rows are read back either way.
                 this.updateRows()
             })
@@ -91,9 +104,16 @@ export default defineComponent({
             this.updateRows()
         },
         showAll () {
-            this.RESOURCE.activeMontage?.resetGroups().catch((e: unknown) => {
+            const montage = this.RESOURCE.activeMontage
+            if (this.pending || !montage) {
+                return
+            }
+            this.pending = true
+            montage.resetGroups().catch((e: unknown) => {
                 Log.error(`Showing every channel group failed.`, this.$options.name!,
                           e instanceof Error ? e : new Error(String(e)))
+            }).finally(() => {
+                this.pending = false
             })
         },
         /** The text of a group's switch: its side when it is one of a pair, nothing otherwise. */
