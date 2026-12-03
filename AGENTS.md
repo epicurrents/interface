@@ -2,7 +2,7 @@
 
 This package is the Epicurrents viewer user interface: a Vue 3 + Vuex application that implements the `InterfaceModule` contract from `@epicurrents/core`. It builds either as a standalone app or as an embeddable library that a host page mounts into a container element. It owns no signal processing of its own — it renders whatever modality modules the consumer registered with the core application, resolving each resource's viewer, controls and footer components through the module registry at runtime.
 
-All signal rendering goes through WebGL (`WebGlPlot`), and the Vuex state *is* the core `RuntimeStateManager` instance, so Vue reactivity and the core runtime observe the same object — though only reads are shared, since core writes bypass the reactive proxy (see [Core runtime mutations do not trigger Vue reactivity](#core-runtime-mutations-do-not-trigger-vue-reactivity)).
+Signals are drawn with WebGL (`WebGlPlot`), or on a 2D canvas (`CanvasPlot`) where the browser gives out no WebGL context, and the Vuex state *is* the core `RuntimeStateManager` instance, so Vue reactivity and the core runtime observe the same object — though only reads are shared, since core writes bypass the reactive proxy (see [Core runtime mutations do not trigger Vue reactivity](#core-runtime-mutations-do-not-trigger-vue-reactivity)).
 
 [README.md](README.md) is the user-facing description (structure, usage, build workflow); [ROADMAP.md](ROADMAP.md) carries design intent rather than current state, and the store described below is being migrated to Pinia along the staging set out there.
 
@@ -38,7 +38,7 @@ src/
   components/
     plots/biosignal/      # WebGlPlot (hardware-accelerated signal rendering), CanvasPlot (2D canvas)
     report/               # DynamicReportForm, FormParser, SchemaManager (structured reporting)
-  store/                  # Vuex store: index, actions, mutations
+  store/                  # Vuex store: index, actions, mutations, biosignalPlots (the choice of plot)
   i18n/                   # English + Finnish translations
   config/                 # interface-level settings defaults
   setups/                 # entry setups — standalone.ts (standalone entry), full.example.ts (all-in reference), index.ts
@@ -47,8 +47,10 @@ src/
 ```
 
 Signal rendering uses two strategies:
-- `CanvasPlot` — 2D Canvas API; draws the same traces
+- `CanvasPlot` — 2D Canvas API; draws the same traces, slower
 - `WebGlPlot` / `WebGlPlotTrace` — WebGL hardware-accelerated (default)
+
+The store getter `getBiosignalPlot(renderer)` chooses between them ([src/store/biosignalPlots.ts](src/store/biosignalPlots.ts)). It keeps one plot per renderer in `APP.plots`, the WebGL plot under `biosignal` and the canvas plot under `biosignal-canvas`, each created when first asked for. `auto`, the default, is the WebGL plot where `WebGlPlot.isAvailable()` and the canvas plot otherwise; the first time it is the canvas plot, one warning is logged with `announce`, so the user is told once that drawing is slower. `webgl` and `canvas` are answered as asked, so `webgl` without WebGL is a blank plot.
 
 ---
 
@@ -101,7 +103,7 @@ Interface-specific properties are added directly to `runtime.APP` via `Object.as
 **Getters:**
 | Getter | Returns |
 |---|---|
-| `getBiosignalPlot` | Lazily creates `new WebGlPlot()` on first call, stores in `APP.plots.get('biosignal')` |
+| `getBiosignalPlot` | Answers the plot of the renderer asked for (`auto` by default), creating it on first call and keeping it in `APP.plots` |
 | `getResourceViewer` | Returns `resourceMod.getViewerComponent` for the active resource's modality |
 | `getResourceControls` | Same pattern for controls component |
 | `getResourceFooter` | Same pattern for footer component |
@@ -183,7 +185,7 @@ Source: [src/app/modules/eeg/components/EegPlot.vue](src/app/modules/eeg/compone
 **Signal data flow:**
 1. `mounted()` hooks `RESOURCE.onPropertyChange('signalCacheStatus', checkCacheState)` to know when data is ready
 2. Once `viewDataAvailable = true`, calls `drawPlot()`:
-   - Gets `WebGlPlot` via `$store.getters.getBiosignalPlot()` (single shared plot instance)
+   - Gets the plot via `$store.getters.getBiosignalPlot()` (one shared instance per renderer)
    - Sets `pxPerSensRefUnit = screenPPI / 2.54` (px per cm, for μV/cm sensitivity display)
    - Calls `wglPlot.addTo(this.plot)` to mount canvas
 3. `addTraces()`: iterates `RESOURCE.activeMontage.channels` (or raw channels), creates one `WebGlPlotTrace` per visible channel with color (laterality-aware: L=sin, R=dex, Z=mid), sensitivity, polarity, scale, baseline offset. Calls `wglPlot.addChannel(trace)`.

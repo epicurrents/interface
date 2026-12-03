@@ -98,6 +98,11 @@ export type BiosignalPlotConfig = {
     pxPerSensitivityReferenceUnit?: number
 }
 /**
+ * The renderer of a biosignal plot: `webgl`, `canvas` (a 2D canvas context, slower, with lines of any width), or
+ * `auto` for WebGL where the browser gives out a WebGL context and the canvas otherwise.
+ */
+export type BiosignalPlotRenderer = 'auto' | 'canvas' | 'webgl'
+/**
  * Plot trace for biosignals.
  */
 export type BiosignalTrace = {

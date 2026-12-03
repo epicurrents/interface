@@ -14,7 +14,6 @@ import { Mutations, mutations } from "./mutations"
 // Modules - these are named in all capital letters in the store object
 import { getters as appGetters, settings as appSettings, type Getters as AppGetters } from "#app/modules/app"
 import INTERFACE_SETTINGS, { applicationViews, useContext } from "#config"
-import { WebGlPlot } from '#components'
 import { APP_MODULE } from "@epicurrents/core/runtime"
 import { SETTINGS } from "@epicurrents/core"
 import type {
@@ -32,10 +31,11 @@ import type {
     InterfaceSettings,
     AugmentedRuntimeAppModule,
 } from "#types/config"
-import type { BiosignalPlot } from '#types/plot'
+import type { BiosignalPlot, BiosignalPlotRenderer } from '#types/plot'
 import type { ModuleConfiguration } from '#types/globals'
 import { loadAsyncComponent } from "../util"
 import { registerModuleProperties, type ModulePropertyRegistry } from "#config/properties"
+import { biosignalPlotProvider } from "./biosignalPlots"
 import { loadUserSettings as fetchUserSettings } from "./userSettings"
 import { nullPromise, safeObjectFrom } from "@epicurrents/core/util"
 
@@ -46,8 +46,11 @@ const SCOPE = "Store"
 
 // Getters
 export type Getters = AppGetters & {
-    /** Get the main biosignal plot instance. */
-    getBiosignalPlot: () => () => BiosignalPlot
+    /**
+     * Get the biosignal plot of a renderer; the runtime keeps one per renderer.
+     * @param renderer - `webgl`, `canvas`, or `auto` (default) for WebGL where the browser gives out a context and the canvas otherwise.
+     */
+    getBiosignalPlot: () => (renderer?: BiosignalPlotRenderer) => BiosignalPlot
     /** Get the controls component for the given modality (defaults to the active resource's). */
     getResourceControls: () => (modality?: string) => (new () => ComponentPublicInstance<unknown>)
     /** Get the footer component for the given modality (defaults to the active resource's). */
@@ -204,6 +207,8 @@ export interface InterfaceStoreManager {
 }
 
 export default class AppStore implements InterfaceStoreManager {
+    /** Answers the biosignal plot of a renderer; made when a plot is first asked for. */
+    private biosignalPlot = null as ReturnType<typeof biosignalPlotProvider> | null
     private isInitialized = false
     private modules = new Map<string, InterfaceResourceModule>()
     private runtime = null as State | null
@@ -259,10 +264,10 @@ export default class AppStore implements InterfaceStoreManager {
         }
         const getters: GetterTree<State, State> & Getters = {
             getBiosignalPlot: () => {
-                if (!this.runtime!.APP.plots.get('biosignal')) {
-                    this.runtime!.APP.plots.set('biosignal', new WebGlPlot())
+                if (!this.biosignalPlot) {
+                    this.biosignalPlot = biosignalPlotProvider(this.runtime!.APP.plots)
                 }
-                return (() => this.runtime!.APP.plots.get('biosignal') as BiosignalPlot)
+                return this.biosignalPlot
             },
             // Resolve the component for an explicit `modality` when given, falling back to the
             // active resource's modality. The caller (checkActiveResources) keys the result by
