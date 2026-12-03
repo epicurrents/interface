@@ -48,7 +48,7 @@ src/
 
 Signal rendering uses two strategies:
 - `CanvasPlot` — 2D Canvas API; draws the same traces, slower
-- `WebGlPlot` / `WebGlPlotTrace` — WebGL hardware-accelerated (default)
+- `WebGlPlot` — WebGL hardware-accelerated (default)
 
 The store getter `getBiosignalPlot(renderer)` chooses between them ([src/store/biosignalPlots.ts](src/store/biosignalPlots.ts)). It keeps one plot per renderer in `APP.plots`, the WebGL plot under `biosignal` and the canvas plot under `biosignal-canvas`, each created when first asked for. `auto`, the default, is the WebGL plot where `WebGlPlot.isAvailable()` and the canvas plot otherwise; the first time it is the canvas plot, one warning is logged with `announce`, so the user is told once that drawing is slower. `webgl` and `canvas` are answered as asked, so `webgl` without WebGL is a blank plot.
 
@@ -187,13 +187,13 @@ Source: [src/app/modules/eeg/components/EegPlot.vue](src/app/modules/eeg/compone
 2. Once `viewDataAvailable = true`, calls `drawPlot()`:
    - Gets the plot via `$store.getters.getBiosignalPlot()` (one shared instance per renderer)
    - Sets `pxPerSensRefUnit = screenPPI / 2.54` (px per cm, for μV/cm sensitivity display)
-   - Calls `wglPlot.addTo(this.plot)` to mount canvas
-3. `addTraces()`: iterates `RESOURCE.activeMontage.channels` (or raw channels), creates one `WebGlPlotTrace` per visible channel with color (laterality-aware: L=sin, R=dex, Z=mid), sensitivity, polarity, scale, baseline offset. Calls `wglPlot.addChannel(trace)`.
+   - Calls `signalPlot.addTo(this.plot)` to mount canvas
+3. `addTraces()`: iterates `RESOURCE.activeMontage.channels` (or raw channels), creates one `PlotTrace` per visible channel with color (laterality-aware: L=sin, R=dex, Z=mid), sensitivity, polarity, scale, baseline offset. Calls `signalPlot.addChannel(trace)`.
 4. `updateTraces()`:
    - Calls `RESOURCE.getAllSignals([viewStart, viewStart + viewRange])`
    - Iterates signal response, calls `line.setData(response.signals[i].data, downSampleFactor)` per trace
    - Sets `newSignalData = true`
-5. **Animation loop**: `requestAnimationFrame(newFrame)` — on each frame, if `newSignalData`, calls `wglPlot.update()` (uploads data to GPU, draws), sets `newSignalData = false`
+5. **Animation loop**: `requestAnimationFrame(newFrame)` — on each frame, if `newSignalData`, calls `signalPlot.update()` (uploads data to GPU, draws), sets `newSignalData = false`
 
 **Property change triggers for re-render**: `RESOURCE.onPropertyChange(['filters', 'channels', 'sensitivity', 'viewStart'], updateTraces)`
 
@@ -241,7 +241,7 @@ Draws the traces a `WebGlPlot` draws, from the same clip-space points: `_updateL
 
 Giving a canvas a size erases it, so `resetViewport()`, `resetWidth()` and `recreate()` draw the traces again.
 
-**Trace x-geometry is TIME-based, and must stay that way.** `WebGlPlotTrace.initData` positions each datapoint at its offset from the view start as a fraction of the view duration:
+**Trace x-geometry is TIME-based, and must stay that way.** `PlotTrace.initData` positions each datapoint at its offset from the view start as a fraction of the view duration:
 
 ```ts
 clipSpaceStep = 2*(downsampleFactor/samplingRate)/viewRange   // one sample period as a share of the view
@@ -280,9 +280,9 @@ viewStart changes (user navigates)
           → MontageWorker/MontageProcessor: derivation + filters → Float32Array[]
             ← back to main thread via postMessage
       ← getAllSignals() resolves with { signals: Float32Array[] }
-    → line.setData(signals[i].data) for each WebGlPlotTrace
+    → line.setData(signals[i].data) for each PlotTrace
     → newSignalData = true
-  → requestAnimationFrame → wglPlot.update()
+  → requestAnimationFrame → signalPlot.update()
     → gl.bufferData(xy) + gl.drawArrays(LINE_STRIP)
 ```
 

@@ -386,16 +386,16 @@ export default defineComponent({
             if (!this.PYODIDE || !this.RESOURCE.samplingRate) {
                 return
             }
-            const wglPlot = this.$store.getters.getBiosignalPlot()
+            const signalPlot = this.$store.getters.getBiosignalPlot()
             const sigData = [] as Float32Array[]
-            for (let i=0; i<wglPlot.traces.length; i++) {
+            for (let i=0; i<signalPlot.traces.length; i++) {
                 if (
                     this.channels[i].modality !== 'eeg' ||
                     this.channels[i].samplingRate !== this.RESOURCE.samplingRate
                 ) {
                     continue
                 }
-                const trace = wglPlot.traces[i]
+                const trace = signalPlot.traces[i]
                 const data = trace.getData()
                 // Replace interruption-gap NaN samples with 0 before handing the signal to the
                 // Python periodogram. NaN propagates through numpy / scipy and the resulting psd

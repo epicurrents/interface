@@ -69,13 +69,28 @@ export interface BiosignalPlot {
     update (): void
 }
 /**
+ * A color as a biosignal plot draws it, with each component a fraction between 0 and 1.
+ */
+export type BiosignalPlotColor = {
+    /** Alpha fraction of the color. */
+    a: number
+    /** Color as an array of [r, g, b, a]. */
+    array: [number, number, number, number]
+    /** Blue fraction of the color. */
+    b: number
+    /** Green fraction of the color. */
+    g: number
+    /** Red fraction of the color. */
+    r: number
+}
+/**
  * Configuration properties for biosignal plots.
  */
 export type BiosignalPlotConfig = {
     /** Applied antialising to the plot traces? */
     antialias?: boolean
     /** Color of the plot background (defaults to white). */
-    background?: WebGlCompatibleColor
+    background?: BiosignalPlotColor
     /** Use low-latency, desynchronized rendering? */
     desynchronized?: boolean
     /**
@@ -109,7 +124,7 @@ export type BiosignalTrace = {
     /** Buffer handle of the trace on a WebGL plot, which sets it when the trace is added. No other plot reads it. */
     buffer?: WebGLBuffer
     /** Trace base color, used for any vertex range not covered by a colour segment. */
-    color: WebGlCompatibleColor
+    color: BiosignalPlotColor
     /**
      * Optional colour segments splitting the trace into differently coloured spans
      * (see {@link BiosignalTraceColorSegment}). Null or empty draws the trace as a
@@ -194,7 +209,7 @@ export type BiosignalTrace = {
  */
 export type BiosignalTraceColorSegment = {
     /** Colour for this span. */
-    color: WebGlCompatibleColor
+    color: BiosignalPlotColor
     /** Last vertex index of the span (inclusive). */
     end: number
     /** First vertex index of the span (inclusive). */
@@ -203,7 +218,7 @@ export type BiosignalTraceColorSegment = {
 /** A run of consecutive vertices of a trace drawn as one line in one colour. */
 export type BiosignalTraceDrawSpan = {
     /** Colour of the run. */
-    color: WebGlCompatibleColor
+    color: BiosignalPlotColor
     /** Number of vertices in the run. */
     count: number
     /** Index of the first vertex of the run. */
@@ -407,21 +422,6 @@ export type SignalPoI = {
     id: number,
     index: number
     value: number
-}
-/**
- * Color properties required for WebGL line drawing.
- */
-export type WebGlCompatibleColor = {
-    /** Alpha fraction of the color. */
-    a: number
-    /** Color as an array of [r, g, b, a]. */
-    array: [number, number, number, number]
-    /** Blue fraction of the color. */
-    b: number
-    /** Green fraction of the color. */
-    g: number
-    /** Red fraction of the color. */
-    r: number
 }
 /**
  * BiosignalPlotConfig extended with WebGL specific options.

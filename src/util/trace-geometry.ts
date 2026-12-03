@@ -7,10 +7,10 @@
  */
 
 import type {
+    BiosignalPlotColor,
     BiosignalTrace,
     BiosignalTraceDrawSpan,
     BiosignalTraceRange,
-    WebGlCompatibleColor,
 } from '#types/plot'
 
 /**
@@ -50,7 +50,7 @@ export const traceDrawSpans = (trace: BiosignalTrace): BiosignalTraceDrawSpan[] 
         return spans
     }
     /** Add the run between two vertices, both included. */
-    const addSpan = (from: number, to: number, color: WebGlCompatibleColor) => {
+    const addSpan = (from: number, to: number, color: BiosignalPlotColor) => {
         if (to > from) {
             spans.push({ color, count: to - from + 1, first: from })
         }

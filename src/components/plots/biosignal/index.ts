@@ -6,12 +6,12 @@
  */
 import CanvasPlot from './CanvasPlot'
 import PlotColor from './PlotColor'
+import PlotTrace from './PlotTrace'
 import WebGlPlot from './WebGlPlot'
-import WebGlPlotTrace from './WebGlPlotTrace'
 
 export {
     CanvasPlot,
     PlotColor,
+    PlotTrace,
     WebGlPlot,
-    WebGlPlotTrace,
 }

@@ -1,5 +1,5 @@
 /**
- * WebGL plot trace line.
+ * A trace line on a biosignal plot.
  * @package    epicurrents/interface
  * @copyright  2021 Sampsa Lohi
  * @license    Apache-2.0
@@ -7,18 +7,18 @@
 
 import type {
     BiosignalPlot,
+    BiosignalPlotColor,
     BiosignalTrace,
     BiosignalTraceColorSegment,
     BiosignalTraceRange,
-    WebGlCompatibleColor,
 } from '#types/plot'
 import { Log } from 'scoped-event-log'
 
-const SCOPE = 'WebGlPlotTrace'
+const SCOPE = 'PlotTrace'
 
-export default class WebGlPlotTrace implements BiosignalTrace {
+export default class PlotTrace implements BiosignalTrace {
     protected _buffer: WebGLBuffer | undefined = undefined
-    protected _color: WebGlCompatibleColor
+    protected _color: BiosignalPlotColor
     protected _colorSegments: BiosignalTraceColorSegment[] | null = null
     protected _coordinates = 0
     protected _downsampleFactor = 0
@@ -43,7 +43,7 @@ export default class WebGlPlotTrace implements BiosignalTrace {
      */
     constructor (
         parent: BiosignalPlot,
-        color: WebGlCompatibleColor,
+        color: BiosignalPlotColor,
         length: number,
         sensitivity: number,
         samplingRate: number,

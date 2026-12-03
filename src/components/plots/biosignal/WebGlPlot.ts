@@ -9,8 +9,8 @@
 
 import type {
     BiosignalPlot,
+    BiosignalPlotColor,
     BiosignalTrace,
-    WebGlCompatibleColor,
     WebGlPlotConfig,
 } from '#types/plot'
 import { traceDrawSpans, traceVerticalTransform } from '#util/trace-geometry'
@@ -51,7 +51,7 @@ export default class WebGlPlot implements BiosignalPlot {
         return WebGlPlot._available
     }
 
-    protected _background: WebGlCompatibleColor
+    protected _background: BiosignalPlotColor
     protected _canvas: HTMLCanvasElement
     protected _context: WebGLRenderingContext | null = null
 
@@ -264,7 +264,7 @@ export default class WebGlPlot implements BiosignalPlot {
                 gl.blendFunc(gl.SRC_COLOR, gl.DST_COLOR)
             }
             const uColor = gl.getUniformLocation(this._program, "uColor")
-            const applyColor = (color: WebGlCompatibleColor) => {
+            const applyColor = (color: BiosignalPlotColor) => {
                 if (opacity < 1) {
                     gl.uniform4fv(uColor, [color.r, color.g, color.b, opacity])
                 } else {

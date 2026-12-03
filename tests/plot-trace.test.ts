@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import PlotColor from '../src/components/plots/biosignal/PlotColor'
-import WebGlPlotTrace from '../src/components/plots/biosignal/WebGlPlotTrace'
+import PlotTrace from '../src/components/plots/biosignal/PlotTrace'
 import type { BiosignalPlot, BiosignalTrace } from '../src/types/plot'
 
 const newTrace = (): BiosignalTrace => {
-    return new WebGlPlotTrace({} as BiosignalPlot, new PlotColor(0, 0, 0, 1), 4, 100, 250, 1, 1, 1, 0, 0.5)
+    return new PlotTrace({} as BiosignalPlot, new PlotColor(0, 0, 0, 1), 4, 100, 250, 1, 1, 1, 0, 0.5)
 }
 
 describe('plot trace', () => {

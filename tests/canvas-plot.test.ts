@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CanvasPlot from '../src/components/plots/biosignal/CanvasPlot'
 import PlotColor from '../src/components/plots/biosignal/PlotColor'
-import WebGlPlotTrace from '../src/components/plots/biosignal/WebGlPlotTrace'
+import PlotTrace from '../src/components/plots/biosignal/PlotTrace'
 import type { BiosignalPlot } from '../src/types/plot'
 
 /** One stroke as the context saw it: the points of its path and the style it was stroked with. */
@@ -42,7 +42,7 @@ const recordingContext = () => {
 
 /** A trace of four points across three quarters of the plot, 100 per sensitivity unit, on the middle of the plot. */
 const newTrace = (data = [0, 100, -100, 200], color = new PlotColor(0, 0, 0, 1)) => {
-    const trace = new WebGlPlotTrace({} as BiosignalPlot, color, 4, 100, 250, 1, 1, 1, 0, 0.5)
+    const trace = new PlotTrace({} as BiosignalPlot, color, 4, 100, 250, 1, 1, 1, 0, 0.5)
     trace.setData(new Float32Array(data))
     return trace
 }

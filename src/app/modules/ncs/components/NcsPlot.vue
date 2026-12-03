@@ -47,7 +47,7 @@ import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
 } from "#app/overlays/PointerEventOverlay.vue"
-import { PlotColor, WebGlPlotTrace } from "#components"
+import { PlotColor, PlotTrace } from "#components"
 import type { BiosignalPlot, BiosignalPlotConfig } from "#types/plot"
 
 const DOUBLE_CLICK_THRESHOLD = 250
@@ -111,13 +111,13 @@ export default defineComponent({
             /** Active touch start event. */
             touch: null as TouchEvent | null,
         })
+        const signalPlot = ref<BiosignalPlot | null>(null)
         const startOffset = 0
         const updateOnViewRange = ref(false)
         const updatingPlot = ref(false)
         const viewDataAvailable = ref(false)
         const visibleChannels = ref(0)
         const wheelDelta = ref(0)
-        const wglPlot = ref<BiosignalPlot | null>(null)
         const wrapper = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         return {
             cacheHasData,
@@ -147,6 +147,7 @@ export default defineComponent({
             start,
             /** Time offset where audio playback started. */
             startOffset,
+            signalPlot,
             /**
              * Operations relying on DOM element dimensions seem very
              * prone to race conditions, so check and postpone plot
@@ -159,7 +160,6 @@ export default defineComponent({
             visibleChannels,
             /** How much the pointer wheel has rotated since last triggered event. */
             wheelDelta,
-            wglPlot,
             /** Wrapping element around the plot container. */
             wrapper,
             // Scope properties
@@ -233,7 +233,7 @@ export default defineComponent({
          * Redraw the whole plot. Bound to the settings that change how traces are rasterised.
          */
         reloadPlot () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             this.$nextTick(() => {
@@ -250,11 +250,11 @@ export default defineComponent({
             })
         },
         addTraces () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             // Clear possible pre-existing traces
-            this.wglPlot.clearAll()
+            this.signalPlot.clearAll()
             this.visibleChannels = 0
             // Either use montage configuration or raw configuration
             const channels = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
@@ -279,8 +279,8 @@ export default defineComponent({
                 const scale = chan.scale || 0
                 const sigLen = this.viewRange*chan.samplingRate
                 const samplesPerPx = Math.floor(this.viewRange*chan.samplingRate)/this.plot.offsetWidth
-                const line = new WebGlPlotTrace(
-                    this.wglPlot,
+                const line = new PlotTrace(
+                    this.signalPlot,
                     color,
                     sigLen,
                     sensitivity,
@@ -291,7 +291,7 @@ export default defineComponent({
                     scale,
                     chan.offset?.baseline || 0
                 )
-                this.wglPlot.addChannel(line)
+                this.signalPlot.addChannel(line)
             }
             this.updateTraces()
         },
@@ -316,21 +316,21 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.wglPlot = this.$store.getters.getBiosignalPlot()
+            this.signalPlot = this.$store.getters.getBiosignalPlot()
             // Use absolute width
-            this.wglPlot.resetWidth()
+            this.signalPlot.resetWidth()
             // Give pixels per uV as a reference to WebGLPlot.
-            this.wglPlot.heightInSensRefUnits = this.verticalDivs
+            this.signalPlot.heightInSensRefUnits = this.verticalDivs
             // Recreate the context if configuration parameters don't match
             if (
-                this.wglPlot.configParams?.antialias !== this.SETTINGS.antialiasing
+                this.signalPlot.configParams?.antialias !== this.SETTINGS.antialiasing
             ) {
                 const config = {
                     antialias: this.SETTINGS.antialiasing,
                 } as BiosignalPlotConfig
-                this.wglPlot.recreate(config)
+                this.signalPlot.recreate(config)
             }
-            this.wglPlot.addTo(this.plot)
+            this.signalPlot.addTo(this.plot)
             this.canvas = this.plot.children[0] as HTMLCanvasElement
             this.addTraces()
         },
@@ -700,21 +700,21 @@ export default defineComponent({
             } else {
                 this.wrapper.style.borderBottom = `none`
             }
-            if (this.wglPlot) {
-                this.wglPlot.heightInSensRefUnits = this.verticalDivs
+            if (this.signalPlot) {
+                this.signalPlot.heightInSensRefUnits = this.verticalDivs
             }
         },
         /**
          * Update trace amplitudes and offsets to fit current plot height.
          */
         updateTraceHeights () {
-            this.wglPlot?.update()
+            this.signalPlot?.update()
         },
         /**
          * Refresh trace data in an already existing WebGL plot.
          */
         updateTraces () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             if (!this.viewRange) {
@@ -736,13 +736,13 @@ export default defineComponent({
             }
             // The method returns raw signals if no montage is set
             this.RESOURCE.getAllSignals(range).then((response) => {
-                if (!this.wglPlot || !response || this.destroyed) {
+                if (!this.signalPlot || !response || this.destroyed) {
                     // Mostly for TypeScript
                     return
                 }
                 // Check that component width hasn't changed
-                if (this.wglPlot.width !== this.plot.offsetWidth) {
-                    this.wglPlot.resetWidth()
+                if (this.signalPlot.width !== this.plot.offsetWidth) {
+                    this.signalPlot.resetWidth()
                     if (this.pxPerSecond) {
                         // We also need to recreate the traces to fit the new signal length
                         this.addTraces()
@@ -753,7 +753,7 @@ export default defineComponent({
                 const useRaw = !this.RESOURCE.activeMontage
                 let i = 0
                 lineloop:
-                for (const line of this.wglPlot.traces) {
+                for (const line of this.signalPlot.traces) {
                     while (!shouldDisplayChannel(chans[i], useRaw, this.SETTINGS)) {
                         i++
                         if (i === response.signals.length) {
@@ -859,7 +859,7 @@ export default defineComponent({
          */
         const newFrame = () => {
             if (this.newSignalData) {
-                this.wglPlot?.update()
+                this.signalPlot?.update()
                 this.newSignalData = false
                 this.updatingPlot = false
                 // We need to update the displayed view start so that the navigator will be updated only after the

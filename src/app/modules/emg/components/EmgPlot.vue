@@ -43,7 +43,7 @@ import type {
     OverlayPointerEventMeta,
     PointerEventOverlay,
 } from "#app/overlays/PointerEventOverlay.vue"
-import { PlotColor, WebGlPlotTrace } from "#components"
+import { PlotColor, PlotTrace } from "#components"
 import type { BiosignalPlot, BiosignalPlotConfig } from "#types/plot"
 
 // Keydown timeout and interval type
@@ -68,7 +68,7 @@ const READ_RETRY_LIMIT = 40
  */
 type CascadeTraceSet = {
     start: number
-    traces: WebGlPlotTrace[]
+    traces: PlotTrace[]
 }
 
 export default defineComponent({
@@ -150,13 +150,13 @@ export default defineComponent({
             /** Active touch start event. */
             touch: null as TouchEvent | null,
         })
+        const signalPlot = ref<BiosignalPlot | null>(null)
         const startOffset = 0
         const updateOnViewRange = ref(false)
         const updatingPlot = ref(false)
         const viewDataAvailable = ref(false)
         const visibleChannels = ref(0)
         const wheelDelta = ref(0)
-        const wglPlot = ref<BiosignalPlot | null>(null)
         const wrapper = ref<HTMLDivElement>() as Ref<HTMLDivElement>
         return {
             cacheHasData,
@@ -201,6 +201,7 @@ export default defineComponent({
             start,
             /** Time offset where audio playback started. */
             startOffset,
+            signalPlot,
             /**
              * Operations relying on DOM element dimensions seem very
              * prone to race conditions, so check and postpone plot
@@ -213,7 +214,6 @@ export default defineComponent({
             visibleChannels,
             /** How much the pointer wheel has rotated since last triggered event. */
             wheelDelta,
-            wglPlot,
             /** Wrapping element around the plot container. */
             wrapper,
             // Scope properties
@@ -293,7 +293,7 @@ export default defineComponent({
          * Redraw the whole plot. Bound to the settings that change how traces are rasterised.
          */
         reloadPlot () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             this.$nextTick(() => {
@@ -314,18 +314,18 @@ export default defineComponent({
          * row for the stack before it.
          */
         addCascadeTraces (cascade: BiosignalCascadeMontage) {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
-            this.wglPlot.clearAll()
+            this.signalPlot.clearAll()
             this.visibleChannels = 0
             const makeRows = () => cascade.channels.map((chan) => {
                 const [r, g, b, a] = this.SETTINGS.trace.color as SettingsColor
                 const dispPol = resolveDisplayPolarity(chan.displayPolarity, this.SETTINGS.displayPolarity, 'up')
                 const sigLen = this.viewRange*chan.samplingRate/this.downSampleFactor
                 const samplesPerPx = Math.floor(sigLen)/this.plot.offsetWidth
-                const line = new WebGlPlotTrace(
-                    this.wglPlot!,
+                const line = new PlotTrace(
+                    this.signalPlot!,
                     new PlotColor(r, g, b, a),
                     sigLen,
                     chan.sensitivity || this.RESOURCE.sensitivity,
@@ -338,7 +338,7 @@ export default defineComponent({
                 )
                 // Nothing is drawn until the stack is read, rather than a flat line at every row.
                 line.setData(new Float32Array(0))
-                this.wglPlot!.addChannel(line)
+                this.signalPlot!.addChannel(line)
                 return line
             })
             this.cascadeSets.current = { start: NaN, traces: makeRows() }
@@ -350,7 +350,7 @@ export default defineComponent({
             this.updateTraces()
         },
         addTraces () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             const cascade = this.activeCascade()
@@ -361,7 +361,7 @@ export default defineComponent({
             this.cascadeSets.current = { start: NaN, traces: [] }
             this.cascadeSets.previous = { start: NaN, traces: [] }
             // Clear possible pre-existing traces
-            this.wglPlot.clearAll()
+            this.signalPlot.clearAll()
             this.visibleChannels = 0
             // Either use montage configuration or raw configuration
             const channels = this.RESOURCE.activeMontage?.channels || this.RESOURCE.channels
@@ -387,8 +387,8 @@ export default defineComponent({
                 const sigLen = this.viewRange*chan.samplingRate/this.downSampleFactor
                 const samplesPerPx = Math.floor(this.viewRange*chan.samplingRate/this.downSampleFactor)
                                      / this.plot.offsetWidth
-                const line = new WebGlPlotTrace(
-                    this.wglPlot,
+                const line = new PlotTrace(
+                    this.signalPlot,
                     color,
                     sigLen,
                     sensitivity,
@@ -401,7 +401,7 @@ export default defineComponent({
                 )
                 // Nothing is drawn until the signal is read, rather than a flat line.
                 line.setData(new Float32Array(0))
-                this.wglPlot.addChannel(line)
+                this.signalPlot.addChannel(line)
             }
             this.updateTraces()
         },
@@ -426,21 +426,21 @@ export default defineComponent({
                 return
             }
             this.updatingPlot = true
-            this.wglPlot = this.$store.getters.getBiosignalPlot()
+            this.signalPlot = this.$store.getters.getBiosignalPlot()
             // Use absolute width
-            this.wglPlot.resetWidth()
+            this.signalPlot.resetWidth()
             // Give pixels per uV as a reference to WebGLPlot.
-            this.wglPlot.heightInSensRefUnits = this.verticalDivs
+            this.signalPlot.heightInSensRefUnits = this.verticalDivs
             // Recreate the context if configuration parameters don't match
             if (
-                this.wglPlot.configParams?.antialias !== this.SETTINGS.antialiasing
+                this.signalPlot.configParams?.antialias !== this.SETTINGS.antialiasing
             ) {
                 const config = {
                     antialias: this.SETTINGS.antialiasing,
                 } as BiosignalPlotConfig
-                this.wglPlot.recreate(config)
+                this.signalPlot.recreate(config)
             }
-            this.wglPlot.addTo(this.plot)
+            this.signalPlot.addTo(this.plot)
             this.canvas = this.plot.children[0] as HTMLCanvasElement
             this.addTraces()
         },
@@ -930,8 +930,8 @@ export default defineComponent({
             } else {
                 this.wrapper.style.borderBottom = `none`
             }
-            if (this.wglPlot) {
-                this.wglPlot.heightInSensRefUnits = this.verticalDivs
+            if (this.signalPlot) {
+                this.signalPlot.heightInSensRefUnits = this.verticalDivs
             }
         },
         /**
@@ -945,7 +945,7 @@ export default defineComponent({
             const step = cascade.pageStep || 0
             const rowLength = cascade.pageLength || 0
             const sets = this.cascadeSets
-            if (!this.wglPlot || !step || !rowLength || !sets.current.traces.length) {
+            if (!this.signalPlot || !step || !rowLength || !sets.current.traces.length) {
                 return
             }
             const viewStart = this.RESOURCE.viewStart
@@ -983,7 +983,7 @@ export default defineComponent({
             }
             if (!this.newSignalData) {
                 // A frame with new data is drawn by the frame loop anyway.
-                this.wglPlot.update()
+                this.signalPlot.update()
             }
         },
         /**
@@ -1004,7 +1004,7 @@ export default defineComponent({
                     // The rows are cut at the row length of the request, so a read made before a row length change is
                     // as stale as one made for another view.
                     if (
-                        !this.wglPlot || this.destroyed || !this.isCurrentView(start, this.viewRange) ||
+                        !this.signalPlot || this.destroyed || !this.isCurrentView(start, this.viewRange) ||
                         this.activeCascade() !== cascade || cascade.pageLength !== rowLength
                     ) {
                         return
@@ -1050,13 +1050,13 @@ export default defineComponent({
          * Update trace amplitudes and offsets to fit current plot height.
          */
         updateTraceHeights () {
-            this.wglPlot?.update()
+            this.signalPlot?.update()
         },
         /**
          * Refresh trace data in an already existing WebGL plot.
          */
         updateTraces () {
-            if (!this.wglPlot) {
+            if (!this.signalPlot) {
                 return
             }
             if (!this.viewRange) {
@@ -1079,7 +1079,7 @@ export default defineComponent({
             const range = [this.RESOURCE.viewStart, this.RESOURCE.viewStart + this.viewRange]
             // The method returns raw signals if no montage is set
             this.RESOURCE.getAllSignals(range).then((response) => {
-                if (!this.wglPlot || this.destroyed || !this.isCurrentView(range[0], this.viewRange)) {
+                if (!this.signalPlot || this.destroyed || !this.isCurrentView(range[0], this.viewRange)) {
                     // A read for a view that has moved on is not drawn; the read for the current view follows.
                     return
                 }
@@ -1089,8 +1089,8 @@ export default defineComponent({
                 }
                 this.readRetries = 0
                 // Check that component width hasn't changed
-                if (this.wglPlot.width !== this.plot.offsetWidth) {
-                    this.wglPlot.resetWidth()
+                if (this.signalPlot.width !== this.plot.offsetWidth) {
+                    this.signalPlot.resetWidth()
                     if (this.pxPerSecond) {
                         // We also need to recreate the traces to fit the new signal length
                         this.addTraces()
@@ -1101,7 +1101,7 @@ export default defineComponent({
                 const useRaw = !this.RESOURCE.activeMontage
                 let i = 0
                 lineloop:
-                for (const line of this.wglPlot.traces) {
+                for (const line of this.signalPlot.traces) {
                     while (!shouldDisplayChannel(chans[i], useRaw, this.SETTINGS)) {
                         i++
                         if (i === response.signals.length) {
@@ -1266,7 +1266,7 @@ export default defineComponent({
                 this.updateCascadeReveal(cascade)
             }
             if (this.newSignalData) {
-                this.wglPlot?.update()
+                this.signalPlot?.update()
                 this.newSignalData = false
                 this.updatingPlot = false
                 // We need to update the displayed view start so that the navigator will be updated only after the

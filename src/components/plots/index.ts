@@ -7,16 +7,16 @@
 import {
     CanvasPlot,
     PlotColor,
+    PlotTrace,
     WebGlPlot,
-    WebGlPlotTrace,
 } from './biosignal'
 import { ScalpFieldRenderer, TopogramCanvas } from './topography'
 
 export {
     CanvasPlot,
     PlotColor,
+    PlotTrace,
     ScalpFieldRenderer,
     TopogramCanvas,
     WebGlPlot,
-    WebGlPlotTrace,
 }

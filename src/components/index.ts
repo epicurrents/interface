@@ -7,16 +7,16 @@
 import {
     CanvasPlot,
     PlotColor,
+    PlotTrace,
     ScalpFieldRenderer,
     TopogramCanvas,
     WebGlPlot,
-    WebGlPlotTrace,
 } from './plots'
 export {
     CanvasPlot,
     PlotColor,
+    PlotTrace,
     ScalpFieldRenderer,
     TopogramCanvas,
     WebGlPlot,
-    WebGlPlotTrace,
 }

@@ -8,9 +8,9 @@
 
 import type {
     BiosignalPlot,
+    BiosignalPlotColor,
     BiosignalPlotConfig,
     BiosignalTrace,
-    WebGlCompatibleColor,
 } from '#types/plot'
 import { traceDrawSpans, traceVerticalTransform } from '#util/trace-geometry'
 import { Log } from 'scoped-event-log'
@@ -27,7 +27,7 @@ const defaultConfig = {
 } as BiosignalPlotConfig
 
 /** `color` as a CSS colour. An opacity below one takes the place of the colour's own alpha. */
-const cssColor = (color: WebGlCompatibleColor, opacity: number) => {
+const cssColor = (color: BiosignalPlotColor, opacity: number) => {
     const channels = [color.r, color.g, color.b].map(value => Math.round(value*255))
     return `rgba(${channels.join(', ')}, ${opacity < 1 ? opacity : color.a})`
 }
