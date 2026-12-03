@@ -135,7 +135,7 @@ The editor builds EEG montages of the three kinds on a head model and saves them
 
 ## A 2D canvas signal plot: a fallback without WebGL, and a choice for a module
 
-Planned 2026-12-03, nothing built. Two needs meet in one plot. A browser can refuse a WebGL context outright (Chrome does for the rest of a session once its GPU process has crashed often enough), and the viewer then draws no signal in any module and throws from the `WebGlPlot` constructor. And WebGL draws a line one pixel wide on nearly every platform, whatever `lineWidth` is asked for, which is too thin for a nerve conduction sweep read at a glance.
+Planned 2026-12-03; step 1 is built. Two needs meet in one plot. A browser can refuse a WebGL context outright (Chrome does for the rest of a session once its GPU process has crashed often enough), and the viewer then draws no signal in any module; the plot logs the refusal and stays blank. And WebGL draws a line one pixel wide on nearly every platform, whatever `lineWidth` is asked for, which is too thin for a nerve conduction sweep read at a glance.
 
 What is there: [CanvasPlot.ts](src/components/plots/biosignal/CanvasPlot.ts) creates a 2D context, sizes its canvas and keeps a trace list, and draws nothing; nothing uses it. The store's `getBiosignalPlot` getter creates one `WebGlPlot` under the runtime's `plots` key `biosignal` for every module. The EEG, EMG, NCS and accelerometry plot components reach the plot only through the members `BiosignalPlot` declares, though they cast it to `WebGlPlot`, and the topography and power spectrum tools read `traces` from the same getter. `WebGlPlotTrace` holds its points as x/y pairs in clip space with a colour, opacity, scale, offset, range and colour segments; its one WebGL member is the buffer handle the plot assigns.
 
@@ -151,7 +151,7 @@ Steps, each a commit that leaves the viewer working:
 Left out, deliberately:
 
 - **Speed parity.** A 2D canvas strokes every vertex on the processor. An NCS or EMG view is small; an EEG page is tens of thousands of vertices, fine for paging and slower for scrolling and playback. If that proves too slow, the first thing to try is decimating to a minimum and a maximum per pixel column before stroking, which the WebGL plot does not need.
-- **The scalp field map.** [ScalpFieldRenderer.ts](src/components/plots/topography/ScalpFieldRenderer.ts) takes a WebGL context of its own and has no 2D counterpart; without WebGL it should say so in place of the map. Checked when step 1 is done, built separately.
+- **The scalp field map.** [ScalpFieldRenderer.ts](src/components/plots/topography/ScalpFieldRenderer.ts) takes a WebGL context of its own and has no 2D counterpart; without WebGL it logs the refusal and leaves the map blank, where it should say so in place of the map. Built separately.
 - **Wide lines in WebGL.** Drawing a line as triangles would give WebGL a width, at the cost of a new shader and a vertex buffer four times the size. Not worth it while the canvas plot covers the views that want a width.
 
 Documentation: the viewer docs describe the plot settings per module, so steps 4 and 5 update them, and the README of this package where it names `WebGlPlot`.

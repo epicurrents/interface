@@ -30,6 +30,28 @@ const defaultConfig = {
 } as WebGlPlotConfig
 
 export default class WebGlPlot implements BiosignalPlot {
+    /** Whether the browser gave a WebGL context when one was last tried, or `null` before the first try. */
+    protected static _available: boolean | null = null
+
+    /**
+     * Whether the browser gives out a WebGL context. A browser can refuse one for the rest of a session, so the answer
+     * of the first try, made on a canvas of its own, is kept.
+     */
+    static isAvailable () {
+        if (WebGlPlot._available === null) {
+            let context: WebGLRenderingContext | null = null
+            try {
+                context = document.createElement('canvas').getContext('webgl')
+            } catch {
+                context = null
+            }
+            WebGlPlot._available = context !== null
+            // Browsers cap the live contexts of a page; give this one back at once.
+            context?.getExtension('WEBGL_lose_context')?.loseContext()
+        }
+        return WebGlPlot._available
+    }
+
     /**
      * The vertical scale and offset, in clip space, that draw a range-mode trace: the lower value of `range` at the
      * bottom of its band and the upper at the top, so a channel read against a fixed scale (SpO2 between 50 and 100 %)
@@ -136,6 +158,10 @@ export default class WebGlPlot implements BiosignalPlot {
         return typeof this._width === 'number' ? `${this._width}px` : this._width
     }
 
+    /**
+     * Take a WebGL context on the plot's canvas and set the line program up on it. Where the browser gives none, the
+     * plot is left without a context and a program, and every drawing method reports that and returns.
+     */
     protected _createContext (config?: WebGlPlotConfig) {
         // Destroy possible pre-existing context.
         if (this._context) {
@@ -150,7 +176,18 @@ export default class WebGlPlot implements BiosignalPlot {
         // Save configuration parameters.
         this._params = { ...config }
         // Create a new WebGL context.
-        this._context = this._canvas.getContext('webgl', config) as WebGLRenderingContext
+        this._program = null
+        try {
+            this._context = this._canvas.getContext('webgl', config) as WebGLRenderingContext | null
+        } catch {
+            this._context = null
+        }
+        if (!this._context) {
+            WebGlPlot._available = false
+            Log.error(`The browser gave no WebGL context; the plot cannot draw.`, SCOPE)
+            return
+        }
+        WebGlPlot._available = true
         Log.debug(`New WebGL context created.`, SCOPE)
         // Initialize the canvas.
         this._context.clear(this._context.COLOR_BUFFER_BIT)
