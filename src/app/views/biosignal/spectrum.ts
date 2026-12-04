@@ -21,7 +21,8 @@ const MIN_PEAK_SCORE = 3.5
  * the band's independent estimates. Those are half its bins for a signal of at least one analysis block, the Hann
  * window making each bin share about half its estimate with its neighbours, and fewer for a shorter signal, whose
  * zero-padding draws the bins closer together without adding estimates. Simulated
- * background with no rhythm reaches this about once or twice in a hundred ranges.
+ * background with no rhythm reaches this about once in a hundred ranges at most, whether the range holds one spectral
+ * estimate or many.
  */
 const MIN_BAND_SCORE = 3.5
 
@@ -192,8 +193,9 @@ export function dominantPeak (frequencyBins: number[], psds: number[], backgroun
 
 /**
  * How many times the background's power each band holds: the mean over the band's bins of each bin's power over the
- * background's typical power at it, the fit raised to the window's median residual. The mean is of the ratios rather
- * than of their logarithms so that a narrow peak counts at its full height. A band reaches from the previous band's
+ * background's typical power at it, the fit raised to the window's median residual, over the mean such ratios have
+ * in plain background of the window's scatter. The mean is of the ratios rather than of their logarithms so that a
+ * narrow peak counts at its full height. A band reaches from the previous band's
  * upper limit, or 0 Hz for the first, to its own, and is measured over its bins within the fitted window only.
  * @param frequencyBins - Frequency of each bin in Hz, ascending.
  * @param background - The fitted background.
@@ -218,11 +220,18 @@ export function bandExcesses (
             counts[band]++
         }
     })
+    // Mean over median of a spectral estimate with this spread. An estimate averaged from k blocks scatters as a gamma
+    // distribution of shape k, whose mean lies above its median by close to a third of the squared spread of its
+    // natural logarithm, from the single estimate's 1.44 down.
+    const typicalRatio = 1 + (Math.LN10*spread)**2/3
     return bands.map((_, index) => {
         if (!counts[index]) {
             return null
         }
-        const excess = sums[index]/counts[index]
+        // The ratios are to the window's median, and their mean lies above it by the skew of their scatter: 1.4 times
+        // for a range holding a single spectral estimate, next to nothing for one averaging many. Left in, a band of
+        // plain background reads as holding that much more than the background and stands out on its own.
+        const excess = sums[index]/counts[index]/typicalRatio
         // A small scatter in log10 is a scatter of ln(10) times as much in the ratio.
         const error = Math.LN10*spread/Math.sqrt(Math.max(1, counts[index]/binsPerEstimate))
         return { excess, score: error ? (excess - 1)/error : excess > 1 ? Infinity : 0 }

@@ -90,6 +90,25 @@ describe('elevatedBand', () => {
         expect(padded!.score).toBeCloseTo(alpha!.score/2, 6)
     })
 
+    it('reads plain background as holding the background\'s power, however skewed its scatter', () => {
+        // The scatter of a single spectral estimate: each bin's power is exponentially distributed about its mean,
+        // which puts the mean of the bins 1.4 times above their median.
+        let seed = 5
+        const uniform = () => {
+            seed = (seed*1664525 + 1013904223) % 4294967296
+            return (seed + 1)/4294967297
+        }
+        let total = 0
+        const rounds = 50
+        for (let round = 0; round < rounds; round++) {
+            const psds = spectrum().map(p => -p*Math.log(uniform()))
+            const excesses = bandExcesses(bins, fitBackground(bins, psds, 0.5, 30)!, [4, 8, 13, 30])
+            total += excesses.reduce((sum, band) => sum + band!.excess, 0)/excesses.length
+        }
+        expect(total/rounds).toBeGreaterThan(0.85)
+        expect(total/rounds).toBeLessThan(1.15)
+    })
+
     it('has no band on a smooth background or without bands', () => {
         const psds = spectrum().map((p, i) => p*scatter(i))
         const background = fitBackground(bins, psds, 0.5, 30)
