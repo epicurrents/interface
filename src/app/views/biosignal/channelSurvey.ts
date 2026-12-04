@@ -62,9 +62,10 @@ export function amplitudeInChannelUnit (amplitude: number, unit: string) {
 }
 
 /**
- * Whether an amplitude is marked by its comparison to a limit in microvolts. The amplitude is compared as it is shown,
- * rounded, so that a value shown equal to the limit counts as equal. Only a voltage can be compared to the limit.
- * @param amplitude - The amplitude as shown, in the unit the channel names; null for none.
+ * Whether an amplitude is marked by its comparison to a limit in microvolts. The amplitude is compared as measured,
+ * before it is rounded for display, so a value shown equal to the limit may still fall on either side of it. Only a
+ * voltage can be compared to the limit.
+ * @param amplitude - The measured amplitude, in the unit the channel names; null for none.
  * @param unit - The channel's unit, e.g. `uV`.
  * @param mark - How the amplitude is compared to the limit.
  * @param limit - The limit in microvolts.

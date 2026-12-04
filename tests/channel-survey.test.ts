@@ -185,3 +185,11 @@ describe('isAmplitudeMarked', () => {
         expect(isAmplitudeMarked(80, 'fT', 'above', 50)).toBe(false)
     })
 })
+
+describe('isAmplitudeMarked before rounding', () => {
+    it('compares the measured amplitude, not the one rounded for display', () => {
+        expect(isAmplitudeMarked(49.7, 'µV', 'at-or-above', 50)).toBe(false)
+        expect(isAmplitudeMarked(49.7, 'µV', 'below', 50)).toBe(true)
+        expect(isAmplitudeMarked(50.04, 'µV', 'above', 50)).toBe(true)
+    })
+})

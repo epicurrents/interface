@@ -67,11 +67,6 @@ import type { SurveyRow } from '#app/views/biosignal/useChannelSurvey'
 /** What a measure that could not be taken is shown as. */
 const NO_VALUE = '–'
 
-/** An amplitude rounded as it is shown: to one decimal below 10, else to a whole number. */
-const shownAmplitude = (amplitude: number) => Math.abs(amplitude) < 10
-                                            ? Math.round(amplitude*10)/10
-                                            : Math.round(amplitude)
-
 export default defineComponent({
     name: 'SurveyResults',
     props: {
@@ -136,7 +131,7 @@ export default defineComponent({
             if (row.amplitude === null) {
                 return NO_VALUE
             }
-            const value = shownAmplitude(row.amplitude).toFixed(Math.abs(row.amplitude) < 10 ? 1 : 0)
+            const value = Math.abs(row.amplitude) < 10 ? row.amplitude.toFixed(1) : row.amplitude.toFixed(0)
             return this.$t('{value} {unit}', { value, unit: row.unit })
         },
         formatFrequency (row: SurveyRow) {
@@ -145,10 +140,9 @@ export default defineComponent({
             }
             return this.$t('{value} Hz', { value: row.frequency.toFixed(0) })
         },
-        /** Whether the row's amplitude, as shown, compares to the limit as the mark asks. */
+        /** Whether the row's measured amplitude, before rounding, compares to the limit as the mark asks. */
         isMarked (row: SurveyRow) {
-            const amplitude = row.amplitude === null ? null : shownAmplitude(row.amplitude)
-            return isAmplitudeMarked(amplitude, row.unit, this.amplitudeMark, this.amplitudeLimit)
+            return isAmplitudeMarked(row.amplitude, row.unit, this.amplitudeMark, this.amplitudeLimit)
         },
     },
     beforeMount () {
