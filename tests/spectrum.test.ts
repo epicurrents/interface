@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { detrend, dominantPeak, elevatedBand, fitBackground } from '#app/views/biosignal/spectrum'
+import { bandExcesses, detrend, dominantPeak, elevatedBand, fitBackground } from '#app/views/biosignal/spectrum'
 
 const bins = Array.from({ length: 80 }, (_, i) => i*0.5)
 /** A 1/f² background, with power added at the given bins. */
@@ -78,6 +78,16 @@ describe('elevatedBand', () => {
         expect(band?.index).toBe(3)
         // About (33 + 30)/34; a mean of the bins' log ratios would put it near 1.1.
         expect(band?.excess).toBeGreaterThan(1.5)
+    })
+
+    it('asks more of a band whose bins share fewer estimates', () => {
+        const psds = spectrum().map((p, i) => p*scatter(i)*(bins[i] >= 8 && bins[i] < 13 ? 1.12 : 1))
+        const background = fitBackground(bins, psds, 0.5, 30)!
+        const [, , alpha] = bandExcesses(bins, background, [4, 8, 13, 30])
+        const [, , padded] = bandExcesses(bins, background, [4, 8, 13, 30], 8)
+        // The same excess, read from a quarter as many estimates, stands out half as far.
+        expect(padded!.excess).toBeCloseTo(alpha!.excess, 10)
+        expect(padded!.score).toBeCloseTo(alpha!.score/2, 6)
     })
 
     it('has no band on a smooth background or without bands', () => {

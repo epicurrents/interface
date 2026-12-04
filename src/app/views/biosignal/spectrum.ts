@@ -18,7 +18,9 @@ const MIN_PEAK_SCORE = 3.5
 /**
  * How far a band's power must rise above the background's to count as elevated, in standard errors of the band's mean
  * power ratio: the window's robust scatter about the trend, converted from log10 to a ratio, over the square root of
- * half the band's bins, the Hann window making each bin share about half its estimate with its neighbours. Simulated
+ * the band's independent estimates. Those are half its bins for a signal of at least one analysis block, the Hann
+ * window making each bin share about half its estimate with its neighbours, and fewer for a shorter signal, whose
+ * zero-padding draws the bins closer together without adding estimates. Simulated
  * background with no rhythm reaches this about once or twice in a hundred ranges.
  */
 const MIN_BAND_SCORE = 3.5
@@ -196,10 +198,16 @@ export function dominantPeak (frequencyBins: number[], psds: number[], backgroun
  * @param frequencyBins - Frequency of each bin in Hz, ascending.
  * @param background - The fitted background.
  * @param bands - Upper limit of each band in Hz (excluded), ascending.
+ * @param binsPerEstimate - Number of neighbouring bins that share one estimate: the analysis' `bandwidth` over its `resolution`.
  * @returns For each band, its power over the background's and how far that stands out, in standard errors of the
  *          band's mean ratio; null for a band with no bins in the window.
  */
-export function bandExcesses (frequencyBins: number[], background: SpectralBackground, bands: number[]) {
+export function bandExcesses (
+    frequencyBins: number[],
+    background: SpectralBackground,
+    bands: number[],
+    binsPerEstimate = 2,
+) {
     const { bins, center, residuals, spread } = background
     const sums = bands.map(() => 0)
     const counts = bands.map(() => 0)
@@ -216,7 +224,7 @@ export function bandExcesses (frequencyBins: number[], background: SpectralBackg
         }
         const excess = sums[index]/counts[index]
         // A small scatter in log10 is a scatter of ln(10) times as much in the ratio.
-        const error = Math.LN10*spread/Math.sqrt(Math.max(1, counts[index]/2))
+        const error = Math.LN10*spread/Math.sqrt(Math.max(1, counts[index]/binsPerEstimate))
         return { excess, score: error ? (excess - 1)/error : excess > 1 ? Infinity : 0 }
     })
 }
@@ -226,14 +234,20 @@ export function bandExcesses (frequencyBins: number[], background: SpectralBackg
  * @param frequencyBins - Frequency of each bin in Hz, ascending.
  * @param background - The fitted background.
  * @param bands - Upper limit of each band in Hz (excluded), ascending.
+ * @param binsPerEstimate - Number of neighbouring bins that share one estimate: the analysis' `bandwidth` over its `resolution`.
  * @returns The band's index in `bands` and how many times the background's power it holds.
  */
-export function elevatedBand (frequencyBins: number[], background: SpectralBackground | null, bands: number[]) {
+export function elevatedBand (
+    frequencyBins: number[],
+    background: SpectralBackground | null,
+    bands: number[],
+    binsPerEstimate = 2,
+) {
     if (!background || !bands.length) {
         return null
     }
     let best: { excess: number, index: number } | null = null
-    bandExcesses(frequencyBins, background, bands).forEach((band, index) => {
+    bandExcesses(frequencyBins, background, bands, binsPerEstimate).forEach((band, index) => {
         if (band && band.excess > (best?.excess ?? 1) && band.score >= MIN_BAND_SCORE) {
             best = { excess: band.excess, index }
         }

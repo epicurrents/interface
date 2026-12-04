@@ -459,7 +459,9 @@ export default defineComponent({
                     }
                 }
                 if (this.flatten) {
-                    this.markBandsAgainstBackground(sig, fft.frequencyBins, values, background, rhythm)
+                    this.markBandsAgainstBackground(
+                        sig, fft.frequencyBins, values, background, rhythm, fft.bandwidth/fft.resolution,
+                    )
                 }
                 // Construct the SVG plot
                 const points = [] as string[]
@@ -545,6 +547,7 @@ export default defineComponent({
          * @param values - Each bin's power relative to the background, as drawn.
          * @param background - The fitted background, or null without one.
          * @param rhythm - Frequency of the dominant rhythm in Hz, or null.
+         * @param binsPerEstimate - Number of neighbouring bins that share one estimate.
          */
         markBandsAgainstBackground (
             sig: SignalProperties,
@@ -552,10 +555,11 @@ export default defineComponent({
             values: number[],
             background: SpectralBackground | null,
             rhythm: number | null,
+            binsPerEstimate: number,
         ) {
             const limits = (this.SETTINGS.frequencyBands ?? []).map(b => b.upperLimit)
-            const excesses = background ? bandExcesses(frequencyBins, background, limits) : []
-            const elevated = elevatedBand(frequencyBins, background, limits)
+            const excesses = background ? bandExcesses(frequencyBins, background, limits, binsPerEstimate) : []
+            const elevated = elevatedBand(frequencyBins, background, limits, binsPerEstimate)
             // The DC row lies outside the fitted window.
             const [dc, ...rows] = sig.frequencyBandProperties
             Object.assign(dc, { excess: null, peakFrequency: 0, topAbsolute: false, topFrequency: false })

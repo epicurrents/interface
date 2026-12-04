@@ -135,11 +135,11 @@ export function surveySignal (data: Float32Array, samplingRate: number, options:
     } else {
         amplitude = max - min
     }
-    const { frequencyBins, psds } = fftAnalysis(detrend(data), samplingRate)
+    const { bandwidth, frequencyBins, psds, resolution } = fftAnalysis(detrend(data), samplingRate)
     const background = fitBackground(frequencyBins, psds, options.minFrequency, options.maxFrequency)
     return {
         amplitude,
-        band: namedBand(frequencyBins, background, options.bands ?? []),
+        band: namedBand(frequencyBins, background, options.bands ?? [], resolution ? bandwidth/resolution : 2),
         frequency: dominantPeak(frequencyBins, psds, background),
     }
 }
@@ -149,9 +149,15 @@ export function surveySignal (data: Float32Array, samplingRate: number, options:
  * @param frequencyBins - Frequency of each bin in Hz, ascending.
  * @param background - The background fitted to the frequency window.
  * @param bands - The bands, in ascending order.
+ * @param binsPerEstimate - Number of neighbouring bins that share one estimate.
  */
-function namedBand (frequencyBins: number[], background: SpectralBackground | null, bands: SurveyBand[]) {
-    const band = elevatedBand(frequencyBins, background, bands.map(b => b.upperLimit))
+function namedBand (
+    frequencyBins: number[],
+    background: SpectralBackground | null,
+    bands: SurveyBand[],
+    binsPerEstimate: number,
+) {
+    const band = elevatedBand(frequencyBins, background, bands.map(b => b.upperLimit), binsPerEstimate)
     if (!band) {
         return null
     }
