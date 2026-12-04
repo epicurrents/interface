@@ -11,6 +11,9 @@ import { detrend, dominantPeak, elevatedBand, fitBackground, type SpectralBackgr
 /** How a segment's amplitude is measured: the full excursion, or the root mean square around the mean. */
 export type SurveyAmplitudeMode = 'peak-to-peak' | 'rms'
 
+/** How a channel's amplitude is compared to a limit to mark it, or `off` for no mark. */
+export type SurveyAmplitudeMark = 'off' | 'below' | 'at-or-below' | 'at-or-above' | 'above'
+
 /** A frequency band, from the previous band's upper limit (0 Hz for the first) to its own. */
 export type SurveyBand = {
     name: string
@@ -56,6 +59,33 @@ const VOLT_PREFIXES: Record<string, number> = { nV: 1e9, uV: 1e6, µV: 1e6, mV: 
 export function amplitudeInChannelUnit (amplitude: number, unit: string) {
     const multiplier = VOLT_PREFIXES[unit] ?? 1
     return { unit: unit === 'uV' ? 'µV' : unit, value: amplitude*multiplier }
+}
+
+/**
+ * Whether an amplitude is marked by its comparison to a limit in microvolts. The amplitude is compared as it is shown,
+ * rounded, so that a value shown equal to the limit counts as equal. Only a voltage can be compared to the limit.
+ * @param amplitude - The amplitude as shown, in the unit the channel names; null for none.
+ * @param unit - The channel's unit, e.g. `uV`.
+ * @param mark - How the amplitude is compared to the limit.
+ * @param limit - The limit in microvolts.
+ */
+export function isAmplitudeMarked (amplitude: number | null, unit: string, mark: SurveyAmplitudeMark, limit: number) {
+    const multiplier = VOLT_PREFIXES[unit]
+    if (amplitude === null || mark === 'off' || !multiplier || !Number.isFinite(limit)) {
+        return false
+    }
+    // Rounded to a nanovolt, which no limit is set finer than, so a conversion's rounding error does not split a tie.
+    const microvolts = Math.round(amplitude*1e9/multiplier)/1e3
+    switch (mark) {
+        case 'below':
+            return microvolts < limit
+        case 'at-or-below':
+            return microvolts <= limit
+        case 'at-or-above':
+            return microvolts >= limit
+        case 'above':
+            return microvolts > limit
+    }
 }
 
 /**

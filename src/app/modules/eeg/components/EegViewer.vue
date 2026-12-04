@@ -143,6 +143,8 @@
                                  end of the plot, above the cursors and below the overlay that tracks drags and the
                                  menus and editor that come after it. -->
                             <survey-results v-if="surveyColumnShown"
+                                :amplitudeLimit="SETTINGS.tools.surveyRange?.amplitudeLimit ?? 0"
+                                :amplitudeMark="SETTINGS.tools.surveyRange?.amplitudeMark ?? 'off'"
                                 :amplitudeMode="survey.amplitudeMode"
                                 :labelOffset="surveyLabelOffset"
                                 :loading="survey.loading"
@@ -686,6 +688,11 @@ export default defineComponent({
          * cancelled or too short; null while none is drawn.
          */
         const surveyDrag = ref(null as null | { replaces: [number, number] | null })
+        /**
+         * The survey settings its measures depend on, as last measured with, so that a change to a setting that only
+         * shows them, such as the amplitude mark, does not measure again.
+         */
+        const surveyMeasuredWith = ref('')
         /** Bumped when the drawn view moves, since the resource's view start is not reactive. */
         const displayViewVersion = ref(0)
         /**
@@ -937,6 +944,7 @@ export default defineComponent({
             displayViewVersion,
             surveyDrag,
             surveyColumnShown,
+            surveyMeasuredWith,
             surveyPage,
             surveyReserveWidth,
             SURVEY_COLUMN_WIDTH,
@@ -2497,9 +2505,18 @@ export default defineComponent({
             }
             this.measureSurveyPage('now')
         },
-        /** Measure the survey again, as its settings changed. */
+        /** The survey settings its measures depend on, as one comparable string. */
+        surveyMeasureSettings () {
+            const survey = this.SETTINGS.tools.surveyRange as Partial<typeof this.SETTINGS.tools.surveyRange>
+            return [survey?.amplitudeMode, survey?.minFrequency, survey?.maxFrequency].join()
+        },
+        /** Measure the survey again when a setting its measures depend on changed. */
         surveySettingsChanged () {
-            this.measureSurvey()
+            const measuredWith = this.surveyMeasureSettings()
+            if (measuredWith !== this.surveyMeasuredWith) {
+                this.surveyMeasuredWith = measuredWith
+                this.measureSurvey()
+            }
         },
         /** Switch the survey between measuring the visible page and a range drawn with the survey tool. */
         toggleSurveyScope () {
@@ -2813,6 +2830,7 @@ export default defineComponent({
         if ((this.SETTINGS.tools.surveyRange as Partial<typeof this.SETTINGS.tools.surveyRange>)?.openPageOnLoad) {
             this.startSurveyPage()
         }
+        this.surveyMeasuredWith = this.surveyMeasureSettings()
         this.addPropertyChangeHandler(`${this.SCOPE}.tools.surveyRange`, this.surveySettingsChanged)
         // The survey's rows are shown in their channels' trace colours.
         this.addPropertyChangeHandler(`${this.SCOPE}.trace`, this.refreshSurveyRows)

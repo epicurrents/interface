@@ -315,6 +315,30 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
                 width: '5rem',
             },
             {
+                component: 'settings-dropdown',
+                options: [
+                    { label: 'No mark', value: 'off' },
+                    { label: 'Below the limit', value: 'below' },
+                    { label: 'At or below the limit', value: 'at-or-below' },
+                    { label: 'At or above the limit', value: 'at-or-above' },
+                    { label: 'Above the limit', value: 'above' },
+                ],
+                setting: 'eeg.tools.surveyRange.amplitudeMark',
+                text: 'Amplitudes to show in bold, compared to the limit below.',
+                type: 'setting',
+                width: '50%',
+            },
+            {
+                component: 'settings-number',
+                setting: 'eeg.tools.surveyRange.amplitudeLimit',
+                min: 0,
+                max: 1000,
+                step: 0.1,
+                text: 'Amplitude limit in µV.',
+                type: 'setting',
+                width: '5rem',
+            },
+            {
                 text: 'Trend options',
                 type: 'subtitle',
                 info: (
@@ -712,6 +736,8 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         'trace.color.ekg': String,
         'trace.color.eog': String,
         'trace.colorSides': Boolean,
+        'tools.surveyRange.amplitudeLimit': Number,
+        'tools.surveyRange.amplitudeMark': String,
         'tools.surveyRange.amplitudeMode': String,
         'tools.surveyRange.openPageOnLoad': Boolean,
         'topogram.colorbar': Boolean,
@@ -1137,6 +1163,8 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             width: 1,
         },
         surveyRange: {
+            amplitudeLimit: 50,
+            amplitudeMark: 'off',
             amplitudeMode: 'peak-to-peak',
             color: [0.2, 0.5, 0.9, 0.12] as SettingsColor,
             maxFrequency: 30,

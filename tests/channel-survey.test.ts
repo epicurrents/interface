@@ -6,7 +6,12 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { amplitudeInChannelUnit, surveySignal, type SurveyOptions } from '#app/views/biosignal/channelSurvey'
+import {
+    amplitudeInChannelUnit,
+    isAmplitudeMarked,
+    surveySignal,
+    type SurveyOptions,
+} from '#app/views/biosignal/channelSurvey'
 
 const FS = 256
 const options: SurveyOptions = { amplitude: 'peak-to-peak', maxFrequency: 30, minFrequency: 0.5 }
@@ -155,5 +160,28 @@ describe('amplitudeInChannelUnit', () => {
 
     it('leaves a value in another unit as it is', () => {
         expect(amplitudeInChannelUnit(42, '%')).toEqual({ unit: '%', value: 42 })
+    })
+})
+
+describe('isAmplitudeMarked', () => {
+    it('compares a voltage to the limit in microvolts as the mark asks', () => {
+        expect(isAmplitudeMarked(49.9, 'µV', 'below', 50)).toBe(true)
+        expect(isAmplitudeMarked(50, 'µV', 'below', 50)).toBe(false)
+        expect(isAmplitudeMarked(50, 'µV', 'at-or-below', 50)).toBe(true)
+        expect(isAmplitudeMarked(50, 'µV', 'at-or-above', 50)).toBe(true)
+        expect(isAmplitudeMarked(50, 'µV', 'above', 50)).toBe(false)
+        expect(isAmplitudeMarked(50.1, 'µV', 'above', 50)).toBe(true)
+    })
+
+    it('converts another voltage unit to microvolts', () => {
+        expect(isAmplitudeMarked(0.05, 'mV', 'at-or-above', 50)).toBe(true)
+        expect(isAmplitudeMarked(0.3, 'mV', 'at-or-above', 300)).toBe(true)
+        expect(isAmplitudeMarked(0.3, 'mV', 'below', 300)).toBe(false)
+    })
+
+    it('marks nothing when off, without an amplitude or in a unit other than a voltage', () => {
+        expect(isAmplitudeMarked(80, 'µV', 'off', 50)).toBe(false)
+        expect(isAmplitudeMarked(null, 'µV', 'above', 50)).toBe(false)
+        expect(isAmplitudeMarked(80, 'fT', 'above', 50)).toBe(false)
     })
 })

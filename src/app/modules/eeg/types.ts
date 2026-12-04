@@ -8,7 +8,7 @@
 import type { InterfaceSchema, } from '#types/interface'
 import type { CommonBiosignalInterfaceSettings, HotkeyProperties, RecursivePartial } from '#types/config'
 import type { ModuleConfiguration } from '#types/globals'
-import type { SurveyAmplitudeMode } from '#app/views/biosignal/channelSurvey'
+import type { SurveyAmplitudeMark, SurveyAmplitudeMode } from '#app/views/biosignal/channelSurvey'
 import type {
     BiosignalMontageGroupedTemplate,
     BiosignalMontageTemplate,
@@ -367,6 +367,10 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
         signals: EegToolProperties[]
         /** The channel survey: one range measured for amplitude and dominant frequency on every channel. */
         surveyRange: {
+            /** The limit in microvolts an amplitude is compared to by `amplitudeMark`. */
+            amplitudeLimit: number
+            /** How an amplitude is compared to `amplitudeLimit` to show it in bold, or `off` for no mark. */
+            amplitudeMark: SurveyAmplitudeMark
             /** How the amplitude is measured: peak to peak, or the root mean square around the mean. */
             amplitudeMode: SurveyAmplitudeMode
             /** Fill colour of the range; its edges are drawn in the same colour at full opacity. */

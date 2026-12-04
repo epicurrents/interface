@@ -31,7 +31,7 @@
             ].join(';')"
             :title="row.label"
         >
-            <span class="amplitude">{{ formatAmplitude(row) }}</span>
+            <span :class="['amplitude', { 'marked': isMarked(row) }]">{{ formatAmplitude(row) }}</span>
             <span v-if="row.frequency === null && row.band"
                 class="frequency band"
                 :title="$t('{band}, {excess} × the background power', {
@@ -49,22 +49,42 @@
  * The channel survey's measures, one row level with each drawn channel and in its trace's colour, in a column at the
  * right end of the plot. The column shows the measures of the last range or page measured, dimmed while a newer one is
  * being measured, and a hint before a range is drawn. A channel with no rhythm standing out shows the band holding the
- * most power over its falling background instead of a frequency.
+ * most power over its falling background instead of a frequency, and an amplitude that compares to the limit as the
+ * mark asks is shown in bold.
  * @package    epicurrents/interface
  * @copyright  2026 Sampsa Lohi
  * @license    Apache-2.0
  */
 import { defineComponent, type PropType } from 'vue'
 import { T } from '#i18n'
-import type { SurveyAmplitudeMode } from '#app/views/biosignal/channelSurvey'
+import {
+    isAmplitudeMarked,
+    type SurveyAmplitudeMark,
+    type SurveyAmplitudeMode,
+} from '#app/views/biosignal/channelSurvey'
 import type { SurveyRow } from '#app/views/biosignal/useChannelSurvey'
 
 /** What a measure that could not be taken is shown as. */
 const NO_VALUE = '–'
 
+/** An amplitude rounded as it is shown: to one decimal below 10, else to a whole number. */
+const shownAmplitude = (amplitude: number) => Math.abs(amplitude) < 10
+                                            ? Math.round(amplitude*10)/10
+                                            : Math.round(amplitude)
+
 export default defineComponent({
     name: 'SurveyResults',
     props: {
+        /** How an amplitude is compared to `amplitudeLimit` to show it in bold. */
+        amplitudeMark: {
+            type: String as PropType<SurveyAmplitudeMark>,
+            default: 'off',
+        },
+        /** The limit an amplitude is compared to, in microvolts. */
+        amplitudeLimit: {
+            type: Number,
+            default: 0,
+        },
         amplitudeMode: {
             type: String as PropType<SurveyAmplitudeMode>,
             required: true,
@@ -116,7 +136,7 @@ export default defineComponent({
             if (row.amplitude === null) {
                 return NO_VALUE
             }
-            const value = Math.abs(row.amplitude) < 10 ? row.amplitude.toFixed(1) : row.amplitude.toFixed(0)
+            const value = shownAmplitude(row.amplitude).toFixed(Math.abs(row.amplitude) < 10 ? 1 : 0)
             return this.$t('{value} {unit}', { value, unit: row.unit })
         },
         formatFrequency (row: SurveyRow) {
@@ -124,6 +144,11 @@ export default defineComponent({
                 return NO_VALUE
             }
             return this.$t('{value} Hz', { value: row.frequency.toFixed(0) })
+        },
+        /** Whether the row's amplitude, as shown, compares to the limit as the mark asks. */
+        isMarked (row: SurveyRow) {
+            const amplitude = row.amplitude === null ? null : shownAmplitude(row.amplitude)
+            return isAmplitudeMarked(amplitude, row.unit, this.amplitudeMark, this.amplitudeLimit)
         },
     },
     beforeMount () {
@@ -225,6 +250,10 @@ export default defineComponent({
     .row > .frequency {
         flex: 0 0 3.75rem;
         padding-right: calc(0.35rem + var(--wa-space-xs));
+    }
+    /* An amplitude that compares to the limit as the mark asks. */
+    .row > .marked {
+        font-weight: bold;
     }
     /* The band most above the background, shown where no rhythm stands out; set apart from a frequency. */
     .row > .band {
