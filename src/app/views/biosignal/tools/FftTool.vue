@@ -99,6 +99,7 @@
                         activeSelection.rhythm ? `${activeSelection.rhythm.frequency.toFixed(1)} Hz` : '–'
                     }}</span>
                 </div>
+                <hr />
                 <div v-for="(band, idx) in activeSelection.frequencyBandProperties" :key="`fft-psd-row-${idx}`"
                     class="row"
                 >
@@ -171,7 +172,11 @@ type SignalProperties = {
         y: number
     }[]
     points: string
-    /** The rhythm standing out from the falling background, and its place in the plot, or null when none does. */
+    /**
+     * The dominant rhythm and its place in the plot, or null without one: of the peaks standing clear of the
+     * background, the one holding the most power, or with the spectrum drawn relative to its background, the one
+     * standing highest above it.
+     */
     rhythm: { frequency: number, x: number, y: number } | null
 }
 
@@ -345,7 +350,10 @@ export default defineComponent({
                 const fftMax = 1.25*valueMax || 1
                 const yOf = (value: number) => Math.max(0, this.svgHeight*(1 - value/fftMax))
                 sig.backgroundY = this.flatten && background ? yOf(10**background.center) : null
-                const rhythm = dominantPeak(fft.frequencyBins, fft.psds, background)
+                // The rhythm is read off the spectrum as it is drawn, so that the figure, the mark and the plot agree:
+                // of the peaks standing clear of the background, the one holding the most power, or relative to the
+                // background, the one standing highest above it.
+                const rhythm = dominantPeak(fft.frequencyBins, fft.psds, background, this.flatten ? 'rise' : 'power')
                 const rhythmBin = rhythm === null ? -1 : fft.frequencyBins.indexOf(rhythm)
                 sig.rhythm = rhythm === null ? null : {
                     frequency: rhythm,
@@ -438,7 +446,10 @@ export default defineComponent({
                         band.average = 0
                     }
                 }
-                // Mark peak frequency power band
+                // Mark the band of the dominant rhythm, or without one, of the bin holding the most power.
+                if (rhythm !== null) {
+                    peakFrequency = rhythm
+                }
                 if (!peakFrequency) {
                     sig.frequencyBandProperties[0].topFrequency = true
                 } else {
@@ -668,4 +679,7 @@ export default defineComponent({
         .fftinfo > .row > .value.bold {
             font-weight: bold;
         }
+    .fftinfo > hr {
+        margin: 4px 0 4px 10px;
+    }
 </style>

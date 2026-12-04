@@ -59,6 +59,57 @@ describe('dominantPeak', () => {
     })
 })
 
+describe('dominantPeak on a single spectral estimate', () => {
+    // The scatter of a range holding one estimate: each bin's power exponentially distributed about its mean.
+    let seed = 17
+    const uniform = () => {
+        seed = (seed*1664525 + 1013904223) % 4294967296
+        return (seed + 1)/4294967297
+    }
+    const estimate = () => spectrum().map(p => -p*Math.log(uniform()))
+
+    it('finds a rhythm 40 times above the background', () => {
+        let found = 0
+        for (let round = 0; round < 50; round++) {
+            const psds = estimate()
+            psds[16] = 40/(8*8)
+            if (dominantPeak(bins, psds, fitBackground(bins, psds, 0.5, 30)) === 8) {
+                found++
+            }
+        }
+        expect(found).toBeGreaterThan(40)
+    })
+
+    it('seldom finds one in plain background', () => {
+        let found = 0
+        for (let round = 0; round < 200; round++) {
+            const psds = estimate()
+            if (dominantPeak(bins, psds, fitBackground(bins, psds, 0.5, 30)) !== null) {
+                found++
+            }
+        }
+        expect(found).toBeLessThan(12)
+    })
+})
+
+describe('dominantPeak by power', () => {
+    // Some scatter, so the window has a spread to measure a rise against.
+    const scattered = (extra: Record<number, number> = {}) => spectrum(extra).map((p, i) => p*(1 + 0.05*Math.sin(i*1.7)))
+
+    it('finds the peak holding the most power, not the one standing highest above the background', () => {
+        // A delta peak far larger in power, and a beta peak standing further above the falling background.
+        const psds = scattered({ 4: 3, 56: 0.02 })
+        const background = fitBackground(bins, psds, 0.5, 30)
+        expect(dominantPeak(bins, psds, background, 'power')).toBe(2)
+        expect(dominantPeak(bins, psds, background)).toBe(28)
+    })
+
+    it('has no peak where none stands clear of the background, whatever is tallest', () => {
+        const psds = scattered()
+        expect(dominantPeak(bins, psds, fitBackground(bins, psds, 0.5, 30), 'power')).toBeNull()
+    })
+})
+
 describe('elevatedBand', () => {
     const scatter = (i: number) => 1 + 0.05*Math.sin(i*1.7)
 

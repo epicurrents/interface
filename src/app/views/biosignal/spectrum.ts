@@ -8,12 +8,13 @@
  */
 
 /**
- * How far a peak must rise above the spectrum's falling trend to count as the dominant frequency, in robust standard
- * deviations of the whole window's scatter about the trend. The scatter is measured rather than a fixed rise set
- * because it depends on the range's length: a 2-second range holds one spectral estimate and scatters several times as
- * far as a 30-second one. Simulated background with no rhythm reaches this about once in forty ranges.
+ * How far a peak must rise above the spectrum's falling trend to count as the dominant frequency, in standard
+ * deviations of a spectral estimate with the whole window's scatter about the trend; `minPeakRise` turns it into a
+ * rise. The scatter is measured rather than a fixed rise set because it depends on the range's length: a 2-second
+ * range holds one spectral estimate and scatters several times as far as a 30-second one. Simulated background with
+ * no rhythm reaches this once or twice in a hundred ranges, whatever the range's length.
  */
-const MIN_PEAK_SCORE = 3.5
+const MIN_PEAK_SCORE = 4
 
 /**
  * How far a band's power must rise above the background's to count as elevated, in standard errors of the band's mean
@@ -164,18 +165,31 @@ export function fitBackground (
 }
 
 /**
- * The frequency of the spectral peak that rises highest above the fitted background, or null when none rises
- * `MIN_PEAK_SCORE` above it. A peak is a bin above both its neighbours, the neighbours read from the whole spectrum so
- * that the window's edge bins are not peaks by default.
+ * The frequency of the dominant spectral peak, or null when no peak rises `MIN_PEAK_SCORE` above the fitted background.
+ * A peak is a bin above both its neighbours, the neighbours read from the whole spectrum so that the window's edge
+ * bins are not peaks by default.
+ *
+ * Which of the peaks standing clear of the background is the dominant one depends on how the spectrum is read. Against
+ * the background it is the one rising highest above it, which may be a small fast rhythm where the background has
+ * fallen far. As plain power it is the one holding the most power. Either way a peak has to stand clear first: the
+ * tallest peak of a spectrum with no rhythm is only the largest of its scatter, and nearly always among the lowest
+ * frequencies.
  * @param frequencyBins - Frequency of each bin in Hz, ascending.
  * @param psds - Power of each bin.
  * @param background - The background fitted to the window the peak is looked for in.
+ * @param measure - What the dominant peak has the most of: its `rise` above the background, or its `power`.
  */
-export function dominantPeak (frequencyBins: number[], psds: number[], background: SpectralBackground | null) {
+export function dominantPeak (
+    frequencyBins: number[],
+    psds: number[],
+    background: SpectralBackground | null,
+    measure: 'power' | 'rise' = 'rise',
+) {
     if (!background) {
         return null
     }
     const { bins, center, residuals, spread } = background
+    const minRise = minPeakRise(spread)
     let frequency: number | null = null
     let highest = 0
     bins.forEach((i, k) => {
@@ -183,8 +197,12 @@ export function dominantPeak (frequencyBins: number[], psds: number[], backgroun
             return
         }
         const rise = residuals[k] - center
-        if (rise > highest && (spread ? rise/spread : Infinity) >= MIN_PEAK_SCORE) {
-            highest = rise
+        if (rise <= 0 || rise < minRise) {
+            return
+        }
+        const height = measure === 'power' ? psds[i] : rise
+        if (height > highest) {
+            highest = height
             frequency = frequencyBins[i]
         }
     })
@@ -262,6 +280,22 @@ export function elevatedBand (
         }
     })
     return best as { excess: number, index: number } | null
+}
+
+/**
+ * How far above the background's typical power a bin must rise to stand clear of it, in log10 power:
+ * `MIN_PEAK_SCORE` standard deviations of a spectral estimate with the window's scatter.
+ *
+ * The scatter of a spectral estimate is lopsided in log power, and the more so the fewer blocks it averages: deep
+ * dips are common and high values rare. Its cube root is close to normally distributed (the Wilson-Hilferty
+ * approximation of a gamma distribution), so the deviations are counted there, where they are symmetric, and the
+ * result brought back to log power. A range holding a single estimate then asks a peak for some 16 times the
+ * background's power; counted in log power itself the same deviations would ask for 90 times, which a plain rhythm
+ * seldom reaches. For a range averaging many estimates the two counts agree.
+ * @param spread - Robust standard deviation of the window's residuals, in log10 power.
+ */
+function minPeakRise (spread: number) {
+    return 3*Math.log10(1 + MIN_PEAK_SCORE*Math.LN10*spread/3)
 }
 
 /** The median of a list of numbers, which must not be empty. */
