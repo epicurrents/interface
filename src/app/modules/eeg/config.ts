@@ -715,6 +715,7 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         'trends.spectrogram.epochLength': Number,
         'trends.spectrogram.epochStep': Number,
         'trends.spectrogram.mode': String,
+        'trends.spectrogram.relativeToBackground': Boolean,
         'filters.highpass.default': Number,
         'filters.lowpass.default': Number,
         'filters.notch.default': Number,
@@ -1232,6 +1233,11 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
             showFill: true,
             showThreshold: true,
             threshold: 0.52,    // ELECTRA-STROKE delta-band cutoff
+        },
+        // Spectrogram display-only settings. Math knobs live in `CommonBiosignalSettings.trends.spectrogram`.
+        spectrogram: {
+            mode: 'proportion' as 'power' | 'proportion',    // proportion is faster to draw and a better default
+            relativeToBackground: false,   // weighted by frequency unless a deployment asks for the fitted background
         },
     },
     yPadding: 1,

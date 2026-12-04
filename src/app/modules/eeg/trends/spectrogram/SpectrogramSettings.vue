@@ -44,6 +44,29 @@
             </div>
         </label>
         <label class="field toggle">
+            <span class="label with-info" id="epicv-spectrogram-scale-label">{{ $t('Scale') }}</span>
+            <wa-tooltip for="epicv-spectrogram-scale-label">
+                {{ $t('EEG power falls with frequency, so each epoch is scaled before it is drawn.') }}<br />
+                {{ $t('Frequency weights each bin by its frequency.') }}<br />
+                {{ $t('Background draws each bin relative to the falling background fitted to its epoch, so a rhythm shows by how far it stands out.') }}
+            </wa-tooltip>
+            <div class="options">
+                <a
+                    :class="{ active: !localRelativeToBackground }"
+                    @click="setRelativeToBackground(false)"
+                >
+                    {{ $t('Frequency') }}
+                </a>
+                /
+                <a
+                    :class="{ active: localRelativeToBackground }"
+                    @click="setRelativeToBackground(true)"
+                >
+                    {{ $t('Background') }}
+                </a>
+            </div>
+        </label>
+        <label class="field toggle">
             <span class="label">{{ $t('Ref') }}</span>
             <div class="options">
                 <a
@@ -91,10 +114,12 @@ export default defineComponent({
         const localAverageReference = ref(false)
         const localEpochLength = ref(0)
         const localMode = ref<'power' | 'proportion'>('proportion')
+        const localRelativeToBackground = ref(false)
         return {
             localAverageReference,
             localEpochLength,
             localMode,
+            localRelativeToBackground,
             ...useEegContext(useStore(), SCOPE),
         }
     },
@@ -140,16 +165,26 @@ export default defineComponent({
                 value: m,
             })
         },
+        setRelativeToBackground (value: boolean) {
+            this.localRelativeToBackground = value
+            this.$store.dispatch('set-settings-value', {
+                field: 'eeg.trends.spectrogram.relativeToBackground',
+                value,
+            })
+        },
     },
     beforeMount () {
         // Initialise local state from persisted settings so the buttons reflect
         // any value that was saved from a previous session.
         const s = (this.SETTINGS as Record<string, unknown> & {
-            trends?: { spectrogram?: { averageReference?: boolean, epochLength?: number, mode?: string } }
+            trends?: { spectrogram?: {
+                averageReference?: boolean, epochLength?: number, mode?: string, relativeToBackground?: boolean
+            } }
         }).trends?.spectrogram
-        this.localAverageReference = s?.averageReference ?? false
-        this.localEpochLength      = s?.epochLength      ?? 0
-        this.localMode             = (s?.mode as 'power' | 'proportion') ?? 'proportion'
+        this.localAverageReference     = s?.averageReference     ?? false
+        this.localEpochLength          = s?.epochLength          ?? 0
+        this.localMode                 = (s?.mode as 'power' | 'proportion') ?? 'proportion'
+        this.localRelativeToBackground = s?.relativeToBackground ?? false
         this.$store.dispatch(
             'add-component-styles',
             { component: this.$options.name, styles: this.$options.__scopeId }

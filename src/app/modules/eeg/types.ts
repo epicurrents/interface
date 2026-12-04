@@ -155,6 +155,20 @@ export type EegInterfaceSettings = CommonBiosignalInterfaceSettings & {
             /** Threshold on the [0, 1] scale (default 0.52 = delta band, ELECTRA-STROKE). */
             threshold: number
         }
+        spectrogram: {
+            /**
+             * How an epoch's power is drawn: `power` is a heatmap where each bin's hue is its level, `proportion`
+             * stacks the bins as bands whose heights are their shares of the epoch.
+             */
+            mode: 'power' | 'proportion'
+            /**
+             * Draw each epoch's power relative to a power law fitted to that epoch's spectrum instead of weighted by
+             * frequency. EEG power falls more steeply than 1/f, so the frequency weighting still leaves the lowest
+             * bins the largest share; relative to the fitted background, a faster rhythm shows by how far it stands
+             * out. Applies to both display modes.
+             */
+            relativeToBackground: boolean
+        }
     }
     /** Delay in milliseconds before starting continuous browsing. */
     continuousBrowseDelay: number
@@ -487,12 +501,12 @@ export type EegModuleConfiguration = ModuleConfiguration & {
     /**
      * Trend configuration. Carries both halves: the maths knobs (`amplitude`, `spectrogram`,
      * `ratio`, `pdbsi` epoch lengths, bands, referencing) belong to the module settings, while
-     * `defaultType`, `enabled` and `showStrip` are interface state. `applyConfiguration` routes each to its
-     * own object — they share a key here because a deployment configuring trends should not have
-     * to know which layer owns which knob.
+     * `defaultType`, `enabled`, `showStrip` and how the spectrogram is drawn are interface state.
+     * `applyConfiguration` routes each to its own object — they share a key here because a deployment
+     * configuring trends should not have to know which layer owns which knob.
      */
     trends?: RecursivePartial<NonNullable<CommonBiosignalSettings['trends']>>
-        & RecursivePartial<Pick<EegInterfaceSettings['trends'], 'defaultType' | 'showStrip'>>
+        & RecursivePartial<Pick<EegInterfaceSettings['trends'], 'defaultType' | 'showStrip' | 'spectrogram'>>
         & { enabled?: EegInterfaceSettings['trends']['enabled'] }
 }
 

@@ -283,6 +283,18 @@ export const runtime = {
             if (showStrip !== undefined) {
                 settings.trends.showStrip = showStrip
             }
+            // The spectrogram's display settings are declared on the interface side, where a value shadows one of
+            // the same name on the module side, so they are split off here and not passed on with the maths knobs.
+            if (moduleTrends.spectrogram) {
+                const { mode, relativeToBackground, ...moduleSpectrogram } = moduleTrends.spectrogram
+                if (mode !== undefined) {
+                    settings.trends.spectrogram.mode = mode
+                }
+                if (relativeToBackground !== undefined) {
+                    settings.trends.spectrogram.relativeToBackground = relativeToBackground
+                }
+                moduleTrends.spectrogram = moduleSpectrogram
+            }
             applyModuleSettings('eeg', { trends: moduleTrends })
         }
         // Additional setups.

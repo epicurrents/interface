@@ -63,7 +63,8 @@
 /**
  * SpectrogramRenderer — draws per-hemisphere power spectrograms as time-frequency plots, in one of two modes:
  * proportion, where each bin is a band whose height is its share of the epoch's power and whose hue its frequency,
- * and power, a heatmap where each bin's hue is its share of the epoch's power (blue least, red most).
+ * and power, a heatmap where each bin's hue is its share of the epoch's power (blue least, red most). Either way the
+ * power is first weighted by frequency or taken relative to the epoch's fitted background; see `columnLevels`.
  *
  * Signal layout (from BiosignalTrend.signal):
  *   flat [p₀_t0, p₁_t0, …, p(N-1)_t0, p₀_t1, …] where N = trend.frequencyBins.
@@ -77,6 +78,7 @@ import { settingsColorToRgba, trendEpochCount } from '@epicurrents/core/util'
 import { T } from '#i18n'
 import { useTrendController } from '../useTrendController'
 import { useTrendCanvas } from '../useTrendCanvas'
+import { columnLevels } from './columnLevels'
 import type { SettingsColor } from '@epicurrents/core/types'
 
 const SCOPE = 'SpectrogramRenderer'
@@ -102,7 +104,7 @@ const { ID, RESOURCE, SETTINGS, addPropertyChangeHandler, removePropertyChangeHa
         trends } = controller
 const trendBacking = useTrendCanvas()
 
-type SpectrogramCfg = { displayMode?: string; mode?: string }
+type SpectrogramCfg = { displayMode?: string; mode?: string; relativeToBackground?: boolean }
 const spectrogramCfg = () =>
     (SETTINGS as Record<string, unknown> & { trends?: { spectrogram?: SpectrogramCfg } })
         .trends?.spectrogram ?? {}
@@ -112,15 +114,23 @@ const spectrogramMode = ref<'power' | 'proportion'>(
     (spectrogramCfg().mode as 'power' | 'proportion') ?? 'proportion'
 )
 
+/** Whether bins are drawn relative to the epoch's fitted background rather than weighted by frequency. */
+const spectrogramRelative = ref(spectrogramCfg().relativeToBackground ?? false)
+
 addPropertyChangeHandler('eeg.trends.spectrogram', () => {
     const prevMode        = spectrogramMode.value
+    const prevRelative    = spectrogramRelative.value
     const prevDisplayMode = settingsDisplayMode.value
     spectrogramMode.value     = (spectrogramCfg().mode as 'power' | 'proportion') ?? 'proportion'
+    spectrogramRelative.value = spectrogramCfg().relativeToBackground ?? false
     settingsDisplayMode.value = spectrogramCfg().displayMode as 'separate' | 'superimposed' || 'separate'
     // Only do a full invalidating redraw when a VISUAL setting changes.
     // epochLength changes don't affect the current rendering; they require a
     // manual recompute and must not trigger an O(n) full redraw on every keystroke.
-    if (spectrogramMode.value !== prevMode || settingsDisplayMode.value !== prevDisplayMode) {
+    if (
+        spectrogramMode.value !== prevMode || spectrogramRelative.value !== prevRelative
+        || settingsDisplayMode.value !== prevDisplayMode
+    ) {
         invalidate()
     }
     drawTrends()
@@ -293,6 +303,7 @@ function drawTrends () {
     const trendList = trends.value
     const pps       = pxPerSecond.value
     const mode        = spectrogramMode.value
+    const relativeToBackground = spectrogramRelative.value
 
     for (let ti = 0; ti < trendList.length; ti++) {
         const trend  = trendList[ti]
@@ -322,17 +333,16 @@ function drawTrends () {
             if (xLeft >= w) break
             const colPixels = Math.max(1, (ei >= finalEi ? w : columnEdge(ei + 1)) - xLeft)
 
+            // Weighted by frequency or relative to the epoch's fitted background, so that the falling EEG spectrum
+            // does not put the largest share in the lowest bins of every epoch. Gap epochs hold no power and are
+            // skipped, leaving them to the interruption overlay.
+            const levels = columnLevels(signal, ei * bins, bins, relativeToBackground)
             if (mode === 'power') {
-                // Each bin's share of the epoch's power, weighted by frequency as in proportion mode so that the 1/f
-                // slope of the EEG spectrum does not put the largest share in the lowest bins of every epoch. The
-                // shares are scaled to the epoch's largest, which is drawn red. Gap epochs hold no power and are
-                // skipped, leaving them to the interruption overlay.
-                const base = ei * bins
+                // Each bin's level scaled to the epoch's largest, which is drawn red.
                 let maxShare = 0
                 for (let k = 0; k < bins; k++) {
-                    const v = signal[base + k]
-                    if (v && isFinite(v) && v * (k + 1) > maxShare) {
-                        maxShare = v * (k + 1)
+                    if (levels[k] > maxShare) {
+                        maxShare = levels[k]
                     }
                 }
                 if (!(maxShare > 0)) {
@@ -348,8 +358,7 @@ function drawTrends () {
                 const imgData = ctx.createImageData(colPixels, slotH)
                 const data    = imgData.data
                 for (let k = 0; k < bins; k++) {
-                    const v         = signal[base + k]
-                    const share     = v && isFinite(v) ? v * (k + 1) / maxShare : 0
+                    const share     = levels[k] / maxShare
                     const [r, g, b] = scaleRgba(1 - share, 1.0)
                     const row       = bins - 1 - k
                     const yPx       = rowEdge(row)
@@ -366,16 +375,14 @@ function drawTrends () {
                 // ── Proportion mode ───────────────────────────────────────────
                 let total = 0
                 for (let k = 0; k < bins; k++) {
-                    const v = signal[ei * bins + k]
-                    if (v && isFinite(v)) total += v * (k + 1)
+                    total += levels[k]
                 }
                 if (!isFinite(total) || total <= 0) continue
 
                 let yBottom = slot.bottom
                 for (let k = 0; k < bins; k++) {
                     if (yBottom <= slot.top) break
-                    const v    = signal[ei * bins + k]
-                    const prop = (v && isFinite(v) ? v * (k + 1) : 0) / total
+                    const prop = levels[k] / total
                     const rawH = k === bins - 1
                         ? (yBottom - slot.top)
                         : Math.max(1, Math.round(prop * slotH))

@@ -5,6 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { applyModuleSettings } from '#config'
 
 vi.mock('#config', async (importOriginal) => ({
     ...await importOriginal<typeof import('#config')>(),
@@ -35,6 +36,8 @@ afterEach(() => {
     settings.trends.defaultType = 'aeeg'
     runtime.selectedTrend = 'aeeg'
     runtime.trendVisible = false
+    settings.trends.spectrogram.mode = 'proportion'
+    settings.trends.spectrogram.relativeToBackground = false
 })
 
 describe('offered trends', () => {
@@ -67,6 +70,16 @@ describe('the trends configuration', () => {
     it('drops unknown types rather than offering them', async () => {
         await configure({ trends: { enabled: ['spectrogram', 'spectogram'] } })
         expect(settings.trends.enabled).toEqual(['spectrogram'])
+    })
+
+    it('keeps how the spectrogram is drawn on the interface side', async () => {
+        // An interface-side value shadows a module-side one of the same name, so a display setting passed on with
+        // the maths knobs would have no effect.
+        await configure({ trends: { spectrogram: { epochLength: 3, mode: 'power', relativeToBackground: true } } })
+        expect(settings.trends.spectrogram).toEqual({ mode: 'power', relativeToBackground: true })
+        expect(vi.mocked(applyModuleSettings)).toHaveBeenLastCalledWith(
+            'eeg', { trends: { spectrogram: { epochLength: 3 } } },
+        )
     })
 
     it('ignores a list that is not a list', async () => {

@@ -23,6 +23,15 @@ const MIN_PEAK_SCORE = 3.5
  */
 const MIN_BAND_SCORE = 3.5
 
+/**
+ * How far above the fitted line a bin must stand to be left out of a peak-rejecting background fit, in robust standard
+ * deviations of the scatter of the bins still in the fit.
+ */
+const PEAK_REJECTION_SCORE = 2
+
+/** Most times a peak-rejecting background fit sets bins aside and fits again. */
+const BACKGROUND_FIT_ROUNDS = 3
+
 /** A power law fitted to a window of a spectrum, and the window's scatter about it. */
 export type SpectralBackground = {
     /** Median of the window's residuals about the fit, in log10 power. */
@@ -77,6 +86,7 @@ export function detrend (data: Float32Array) {
  * @param psds - Power of each bin.
  * @param minFrequency - Lowest frequency of the window in Hz (included).
  * @param maxFrequency - Highest frequency of the window in Hz (included).
+ * @param rejectPeaks - Fit the background beneath the window's rhythms instead of through them. A rhythm only adds power, so a fit over every bin is pulled up towards it and reports the rhythm as standing out by less than it does.
  * @returns The fit, or null when the window holds fewer than three bins with power.
  */
 export function fitBackground (
@@ -84,6 +94,7 @@ export function fitBackground (
     psds: number[],
     minFrequency: number,
     maxFrequency: number,
+    rejectPeaks = false,
 ): SpectralBackground | null {
     const bins: number[] = []
     for (let i = 0; i < frequencyBins.length; i++) {
@@ -95,23 +106,47 @@ export function fitBackground (
     if (bins.length < 3) {
         return null
     }
-    let sx = 0
-    let sy = 0
-    let sxx = 0
-    let sxy = 0
-    for (const i of bins) {
-        const x = Math.log10(frequencyBins[i])
-        const y = Math.log10(psds[i])
-        sx += x
-        sy += y
-        sxx += x*x
-        sxy += x*y
+    const xs = bins.map(i => Math.log10(frequencyBins[i]))
+    const ys = bins.map(i => Math.log10(psds[i]))
+    /** Least-squares line through the window bins at the given positions, and every window bin's residual about it. */
+    const fitLine = (positions: number[]) => {
+        let sx = 0
+        let sy = 0
+        let sxx = 0
+        let sxy = 0
+        for (const k of positions) {
+            sx += xs[k]
+            sy += ys[k]
+            sxx += xs[k]*xs[k]
+            sxy += xs[k]*ys[k]
+        }
+        const n = positions.length
+        const denominator = n*sxx - sx*sx
+        const slope = denominator ? (n*sxy - sx*sy)/denominator : 0
+        const intercept = (sy - slope*sx)/n
+        return { intercept, residuals: ys.map((y, k) => y - (intercept + slope*xs[k])), slope }
     }
-    const n = bins.length
-    const denominator = n*sxx - sx*sx
-    const slope = denominator ? (n*sxy - sx*sy) / denominator : 0
-    const intercept = (sy - slope*sx) / n
-    const residuals = bins.map(i => Math.log10(psds[i]) - (intercept + slope*Math.log10(frequencyBins[i])))
+    let kept = bins.map((_i, k) => k)
+    let line = fitLine(kept)
+    if (rejectPeaks) {
+        // Bins standing above the line are set aside and the line fitted again to the rest, until none stands out.
+        // Only the upper side is trimmed, a rhythm having no counterpart below the background, and at least half the
+        // window stays in the fit so that it remains the window's own.
+        const minKept = Math.max(3, Math.ceil(bins.length/2))
+        for (let round = 0; round < BACKGROUND_FIT_ROUNDS; round++) {
+            const keptResiduals = kept.map(k => line.residuals[k])
+            const keptCenter = median(keptResiduals)
+            const keptSpread = 1.4826*median(keptResiduals.map(r => Math.abs(r - keptCenter)))
+            const limit = keptCenter + PEAK_REJECTION_SCORE*keptSpread
+            const next = kept.filter(k => line.residuals[k] <= limit)
+            if (next.length === kept.length || next.length < minKept) {
+                break
+            }
+            kept = next
+            line = fitLine(kept)
+        }
+    }
+    const { intercept, residuals, slope } = line
     const center = median(residuals)
     // The median absolute deviation, scaled to a normal distribution's standard deviation, which a strong peak does not
     // inflate as it would the standard deviation itself.

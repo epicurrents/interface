@@ -586,6 +586,13 @@ A **trend** is a derived per-epoch signal computed from one or more montage chan
   - `layout-superimposed`: container is a `flex-direction: column; justify-content: flex-end; align-items: flex-end` so labels stack at the bottom-right of the combined area.
 - Labels are right-aligned via `right: 0.5rem` in separate mode and via flex `align-items: flex-end` in superimposed mode. The legend shows the **electrode/derivation name only** (`C3`, `P3-P4`, …) — no side prefix, because the side colour already conveys the hemisphere.
 
+#### Trend settings — which side owns a setting
+
+A trend setting that changes what the worker computes (epoch length, bands, referencing) belongs to the module settings in core's `CommonBiosignalSettings.trends`; one that changes only how the result is drawn belongs to `EegInterfaceSettings.trends` in [config.ts](src/app/modules/eeg/config.ts). Both sit under the same `eeg.trends.<type>` path and `SETTINGS` reads the two trees through one proxy, in which an interface-side value shadows a module-side one of the same name.
+
+- A deployment's `trends` configuration carries both kinds, and `applyConfiguration` passes what it does not recognise to the module side. A display setting therefore has to be split off there and written to the interface settings, as the spectrogram's `mode` and `relativeToBackground` are: passed on with the maths knobs it lands on the module side, beneath the interface default, and has no effect.
+- The spectrogram's levels come from [columnLevels.ts](src/app/modules/eeg/trends/spectrogram/columnLevels.ts), which fits the background with `fitBackground(…, rejectPeaks = true)`. The FFT tool and the channel survey call the same function without rejection, their peak and band thresholds being calibrated against the plain fit.
+
 ### `EegNavigator.vue` — also uses the two-canvas viewbox split
 
 Identical pattern: `drawNavigator()` paints the heavy content (events, highlights, channel rejection, cached/loaded bars, interruptions, ticks), `drawViewbox()` paints the red bar on a second canvas overlay. `RESOURCE.onPropertyChange('displayViewStart', drawViewbox)` and the `visibleRange` watcher both target `drawViewbox` only.

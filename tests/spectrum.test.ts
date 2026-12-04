@@ -22,6 +22,27 @@ describe('fitBackground', () => {
     it('has no fit for a window with fewer than three bins', () => {
         expect(fitBackground(bins, spectrum(), 10, 10.5)).toBeNull()
     })
+
+    it('fits beneath a rhythm when rejecting peaks', () => {
+        // A broad rhythm around 10 Hz on a background with some scatter.
+        const psds = spectrum().map((p, i) => p*(1 + 0.05*Math.sin(i*1.7)))
+        for (let i = 17; i <= 23; i++) {
+            psds[i] *= 8
+        }
+        const through = fitBackground(bins, psds, 1, 30)!
+        const beneath = fitBackground(bins, psds, 1, 30, true)!
+        expect(through.powerAt(10)).toBeGreaterThan(0.012)
+        expect(beneath.powerAt(10)).toBeCloseTo(0.01, 3)
+        expect(beneath.powerAt(2)).toBeCloseTo(0.25, 1)
+        // The scatter is still reported over the whole window.
+        expect(beneath.bins).toEqual(through.bins)
+    })
+
+    it('leaves a spectrum with no rhythm as it is when rejecting peaks', () => {
+        const background = fitBackground(bins, spectrum(), 0.5, 30, true)
+        expect(background?.powerAt(2)).toBeCloseTo(0.25, 6)
+        expect(background?.powerAt(10)).toBeCloseTo(0.01, 6)
+    })
 })
 
 describe('dominantPeak', () => {
