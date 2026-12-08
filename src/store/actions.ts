@@ -5,7 +5,7 @@
  * @license    Apache-2.0
  */
 
-import { nextTick } from "vue"
+import { nextTick, toRaw } from "vue"
 import { ActionContext } from "vuex"
 import type { State } from "#store"
 import { Log } from "scoped-event-log"
@@ -752,6 +752,11 @@ export const actions = {
         // Broadcast.
         null
     },
+    /**
+     * Set the active dataset, given as the dataset or its index in the state's list. Core receives the dataset itself,
+     * never the reactive proxy that reading it from the store's state yields: core recognises the dataset already
+     * active by identity, and a proxy of it passes for another dataset, whose activation closes the open study.
+     */
     [ActionTypes.SET_ACTIVE_DATASET] (
         injectee: ActionContext<State, State>,
         payload: MixedMediaDataset | number | null
@@ -760,12 +765,12 @@ export const actions = {
             injectee.commit(MutationTypes.SET_ACTIVE_DATASET, payload)
         } else if (typeof payload === 'number') {
             if (injectee.state.APP.datasets[payload]) {
-                injectee.commit(MutationTypes.SET_ACTIVE_DATASET, injectee.state.APP.datasets[payload])
+                injectee.commit(MutationTypes.SET_ACTIVE_DATASET, toRaw(injectee.state.APP.datasets[payload]))
             } else {
                 Log.error(`Cannot set active dataset, array index ${payload} is out of bounds.`, SCOPE)
             }
         } else {
-            injectee.commit(MutationTypes.SET_ACTIVE_DATASET, payload)
+            injectee.commit(MutationTypes.SET_ACTIVE_DATASET, toRaw(payload))
         }
     },
 }
