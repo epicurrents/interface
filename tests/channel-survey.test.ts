@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import {
     amplitudeInChannelUnit,
     isAmplitudeMarked,
+    surveyFrequencyText,
     surveySignal,
     type SurveyOptions,
 } from '#app/views/biosignal/channelSurvey'
@@ -191,5 +192,22 @@ describe('isAmplitudeMarked before rounding', () => {
         expect(isAmplitudeMarked(49.7, 'µV', 'at-or-above', 50)).toBe(false)
         expect(isAmplitudeMarked(49.7, 'µV', 'below', 50)).toBe(true)
         expect(isAmplitudeMarked(50.04, 'µV', 'above', 50)).toBe(true)
+    })
+})
+
+describe('surveyFrequencyText', () => {
+    it('keeps the half hertz below 10 Hz, where a step of it is a large part of the frequency', () => {
+        expect(surveyFrequencyText(8.5)).toBe('8.5')
+        expect(surveyFrequencyText(0.5)).toBe('0.5')
+        expect(surveyFrequencyText(9.75)).toBe('9.8')
+    })
+    it('shows a whole frequency below 10 Hz without a decimal', () => {
+        expect(surveyFrequencyText(8)).toBe('8')
+        expect(surveyFrequencyText(9.96)).toBe('10')
+    })
+    it('rounds to the whole hertz from 10 Hz on', () => {
+        expect(surveyFrequencyText(10)).toBe('10')
+        expect(surveyFrequencyText(12.5)).toBe('13')
+        expect(surveyFrequencyText(24.25)).toBe('24')
     })
 })

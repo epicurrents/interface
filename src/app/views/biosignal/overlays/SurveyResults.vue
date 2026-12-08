@@ -59,6 +59,7 @@ import { defineComponent, type PropType } from 'vue'
 import { T } from '#i18n'
 import {
     isAmplitudeMarked,
+    surveyFrequencyText,
     type SurveyAmplitudeMark,
     type SurveyAmplitudeMode,
 } from '#app/views/biosignal/channelSurvey'
@@ -138,7 +139,7 @@ export default defineComponent({
             if (row.frequency === null) {
                 return NO_VALUE
             }
-            return this.$t('{value} Hz', { value: row.frequency.toFixed(0) })
+            return this.$t('{value} Hz', { value: surveyFrequencyText(row.frequency) })
         },
         /** Whether the row's measured amplitude, before rounding, compares to the limit as the mark asks. */
         isMarked (row: SurveyRow) {
@@ -239,7 +240,7 @@ export default defineComponent({
     .row > .amplitude {
         flex: 1 1 auto;
     }
-    /* Wide enough for a whole-hertz frequency such as `30 Hz`, leaving the rest of the row to the amplitude. */
+    /* Wide enough for a frequency such as `8.5 Hz` or `30 Hz`, leaving the rest of the row to the amplitude. */
     .header > .frequency,
     .row > .frequency {
         flex: 0 0 3.75rem;

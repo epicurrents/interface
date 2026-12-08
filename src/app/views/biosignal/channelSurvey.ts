@@ -62,6 +62,20 @@ export function amplitudeInChannelUnit (amplitude: number, unit: string) {
 }
 
 /**
+ * A dominant frequency as shown in the survey, without its unit. Below 10 Hz the value keeps one decimal, since the
+ * spectrum's half-hertz steps are a large part of a slow rhythm's frequency; from 10 Hz on it is rounded to the whole
+ * hertz to keep the column narrow. A whole value shows no decimal.
+ * @param frequency - The frequency in Hz.
+ */
+export function surveyFrequencyText (frequency: number) {
+    const text = frequency.toFixed(1)
+    if (Number(text) >= 10) {
+        return frequency.toFixed(0)
+    }
+    return text.endsWith('.0') ? text.slice(0, -2) : text
+}
+
+/**
  * Whether an amplitude is marked by its comparison to a limit in microvolts. The amplitude is compared as measured,
  * before it is rounded for display, so a value shown equal to the limit may still fall on either side of it. Only a
  * voltage can be compared to the limit.
