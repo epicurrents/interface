@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'url'
 import { config as DotenvConfig } from 'dotenv'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import vue from '@vitejs/plugin-vue'
+import { pruneChunksPlugin } from './scripts/prune-chunks.mjs'
 
 // Load environment variables from .env file.
 DotenvConfig()
@@ -26,7 +27,7 @@ export default defineConfig({
     mode: 'production',
     build: {
         // dist/ is the published package output; keep emptyOutDir off so a rebuild does not wipe any
-        // co-located assets placed here outside the vite build.
+        // co-located assets placed here outside the vite build. Stale chunks are removed by pruneChunksPlugin.
         outDir: 'dist',
         emptyOutDir: false,
         // Ship readable source; consumers minify in their own application build.
@@ -98,6 +99,7 @@ export default defineConfig({
         format: 'iife',
     },
     plugins: [
+        pruneChunksPlugin(),
         tsconfigPaths(),
         vue({
             template: {
