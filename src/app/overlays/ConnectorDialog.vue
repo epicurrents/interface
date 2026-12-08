@@ -133,19 +133,21 @@
                         {{ index ? dir.name : $t(`Root`) }}
                     </wa-breadcrumb-item>
                     <wa-breadcrumb-item v-if="canWrite">
-                        <app-icon-button
+                        <wa-button
                             id="create-webdav-folder"
-                            name="folder-plus"
+                            appearance="plain"
+                            size="s"
                             @click="createFolder"
                         >
-                        </app-icon-button>
+                            <app-icon :label="$t(`Create new folder`)" name="folder-plus"></app-icon>
+                        </wa-button>
                         <wa-tooltip v-if="!createFolderInput"
                             for="create-webdav-folder"
                         >
                             {{ $t(`Create new folder`) }}
                         </wa-tooltip>
                         <wa-input v-else
-                            id="create-folder-input"
+                            ref="folderInput"
                             :placeholder="$t(`New folder name`)"
                             size="s"
                             @focusout="createFolderInput = false"
@@ -504,10 +506,7 @@ export default defineComponent({
         createFolder () {
             this.createFolderInput = true
             this.$nextTick(() => {
-                const input = document.getElementById('create-folder-input') as HTMLInputElement
-                if (input) {
-                    input.focus()
-                }
+                (this.$refs.folderInput as HTMLElement | undefined)?.focus()
             })
         },
         focusInput (event: Event) {
@@ -761,7 +760,7 @@ export default defineComponent({
                     height: 2rem;
                     line-height: 2rem;
                 }
-                .dav-tree wa-breadcrumb app-icon-button {
+                .dav-tree wa-breadcrumb #create-webdav-folder {
                     position: relative;
                     left: -0.25rem;
                     color: var(--wa-color-primary-700);
