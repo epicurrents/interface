@@ -36,8 +36,7 @@
             :value="value"
             size="s"
             @change="selectOption"
-            @wa-hide="$event.target.blur()"
-            @wa-input="$event.target.blur()"
+            @wa-after-hide="releaseFocus"
         >
             <span v-if="prefix" slot="start">{{ prefix }}</span>
             <wa-option v-for="(option, idx) in options" :key="`${ID}-option-${idx}`"
@@ -223,6 +222,17 @@ export default defineComponent({
                 if (scope === 'resource' && prop) {
                     this.RESOURCE.onPropertyChange(prop as keyof typeof this.RESOURCE, this.reloadComponent, this.ID)
                 }
+            }
+        },
+        /**
+         * Give up the focus once the select has closed. The select stops every key event pressed while it has the
+         * focus, closed or open, so the hotkeys stay dead until it loses it; and it focuses itself again on closing,
+         * which is why this waits for the hide to finish.
+         * @param event - The hide event, which a nested element may also report.
+         */
+        releaseFocus (event: Event) {
+            if (event.target === this.control) {
+                this.control.blur()
             }
         },
         reloadComponent () {

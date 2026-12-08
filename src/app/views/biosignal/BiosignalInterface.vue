@@ -25,6 +25,7 @@
                         class="viewer"
                         :key="`biosignal-viewer-${$store.state.APP.activeModality}`"
                         ref="viewer"
+                        tabindex="-1"
                         @pointerdown.capture="reclaimFocus"
                     >
                         <!-- Scoped view -->
@@ -72,6 +73,7 @@ import { themeClass } from '#app/appContextClass'
 import { shownResourceKey } from '#app/views/shownResourceKey'
 import { SIDE_PANE_HOST, sidePaneChild, sidePaneTheme, type SidePaneHost, type Theme } from '#app/views/sidePane'
 import { applicationViews, useContext } from "#root/src/config"
+import { claimFocusOnPress } from "#root/src/util/press-focus"
 
 /** Name of this view, as registered. */
 const VIEW_NAME = 'biosignal'
@@ -340,15 +342,20 @@ export default defineComponent({
             }
         },
         /**
-         * Take the keyboard back from a framed page, such as the side pane's, when the pointer is pressed over the
-         * viewers. Their hotkeys listen on this window, which receives no key events while a frame has the focus, and
-         * a plot prevents the default action of a press, which is what would otherwise move the focus out of the frame.
+         * Take the keyboard back when the pointer is pressed over the viewers, whose hotkeys listen on this window. A
+         * framed page, such as the side pane's, keeps every key event from the window while it has the focus, and a
+         * control outside the viewers, such as a select, can stop them; a plot prevents the default action of a press,
+         * which is what would otherwise move the focus out of either. The viewers' region takes the focus instead.
+         * @param event - The press, in the capture phase.
          */
-        reclaimFocus () {
+        reclaimFocus (event: PointerEvent) {
             const active = ((this.$el as HTMLElement).getRootNode() as Document | ShadowRoot).activeElement
             if (active instanceof HTMLIFrameElement) {
                 active.blur()
                 window.focus()
+            }
+            if (this.viewer) {
+                claimFocusOnPress(event, this.viewer)
             }
         },
         //footerUpdate (update: [any, any]) {
@@ -440,6 +447,10 @@ export default defineComponent({
     height: 100%;
     overflow: hidden;
 }
+    /* Focused by a press, so the hotkeys reach the window; not a stop in the tab order, and given no outline. */
+    .viewer:focus {
+        outline: none;
+    }
 .pane {
     width: 100%;
     height: 100%;
