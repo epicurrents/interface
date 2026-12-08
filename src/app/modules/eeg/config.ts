@@ -935,7 +935,7 @@ export const settings: EegInterfaceSettings = safeObjectFrom({
         repeat: {
             code: 'KeyA',
             key: 'A',
-            modKey: 'Shift',
+            modKey: false,
             shift: true,
         },
         report: {
