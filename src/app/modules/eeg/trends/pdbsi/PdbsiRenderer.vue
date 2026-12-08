@@ -65,6 +65,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { T } from '#i18n'
 import { settingsColorToRgba } from '@epicurrents/core/util'
+import { paintGaps } from '../gapOverlay'
 import { useTrendController } from '../useTrendController'
 import type { SettingsColor } from '@epicurrents/core/types'
 
@@ -274,18 +275,6 @@ function drawTrend() {
         }
     }
 
-    // ── Interruption overlay ──────────────────────────────────────────────────
-    const gapColor = (SETTINGS as Record<string, unknown> & { navigator?: { interruptionColor?: SettingsColor } })
-        .navigator?.interruptionColor
-    if (gapColor && interruptions.length) {
-        ctx.fillStyle = settingsColorToRgba(gapColor)
-        for (const { start, duration } of interruptions) {
-            const x  = Math.floor(start * pxPerSecond)
-            const gw = Math.max(Math.ceil(duration * pxPerSecond), 1)
-            ctx.fillRect(x, 1, gw, h - 2)
-        }
-    }
-
     // ── Threshold line ────────────────────────────────────────────────────────
     if (showThreshold.value) {
         const threshY = valueToY(threshold.value, h)
@@ -297,6 +286,14 @@ function drawTrend() {
         ctx.lineTo(w, threshY)
         ctx.stroke()
         ctx.setLineDash([])
+    }
+
+    // ── Interruption overlay ──────────────────────────────────────────────────
+    // Over the trace, the fill and the threshold line, since an epoch computed beside a gap reaches into it.
+    const gapColor = (SETTINGS as Record<string, unknown> & { navigator?: { interruptionColor?: SettingsColor } })
+        .navigator?.interruptionColor
+    if (gapColor && interruptions.length) {
+        paintGaps(ctx, interruptions, pxPerSecond, 1, h - 1, settingsColorToRgba(gapColor))
     }
 
     // Borders drawn LAST so the trace/fill/threshold line never overdraw the edges.

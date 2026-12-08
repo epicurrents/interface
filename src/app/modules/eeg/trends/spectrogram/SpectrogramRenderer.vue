@@ -34,15 +34,6 @@
                 :width="canvasWidth"
                 :height="canvasHeight"
             >
-                <rect
-                    v-for="r in gapRects"
-                    :key="r.key"
-                    :x="r.x"
-                    :y="r.y"
-                    :width="r.w"
-                    :height="r.h"
-                    :fill="gapFill"
-                />
                 <line
                     v-for="y in separatorYs"
                     :key="y"
@@ -79,6 +70,7 @@ import { T } from '#i18n'
 import { useTrendController } from '../useTrendController'
 import { useTrendCanvas } from '../useTrendCanvas'
 import { columnLevels } from './columnLevels'
+import { paintGaps } from '../gapOverlay'
 import type { SettingsColor } from '@epicurrents/core/types'
 
 const SCOPE = 'SpectrogramRenderer'
@@ -141,7 +133,7 @@ const canvasHeight = computed(() => Math.max(0, props.height - TOP_PADDING))
 const canvasWidth  = computed(() =>
     Math.max(0, props.width - LABEL_GUTTER_WIDTH - rightReservedWidth.value))
 
-// ── SVG overlay (gaps + separator) ───────────────────────────────────────────
+// ── Gaps and the SVG overlay (separator) ─────────────────────────────────────
 // These are drawn in an SVG on top of the backing-canvas blit so they are always
 // at native 1 px width — unaffected by the backing canvas scaling during resize.
 
@@ -150,21 +142,6 @@ const interruptions = ref<{ start: number, duration: number }[]>([])
 const pxPerSecond = computed(() =>
     canvasWidth.value / (RESOURCE.totalDuration || 1)
 )
-
-const gapRects = computed(() => {
-    const rects: { key: string, x: number, y: number, w: number, h: number }[] = []
-    const pps   = pxPerSecond.value
-    const count = trends.value.length
-    for (const { start, duration } of interruptions.value) {
-        const x = Math.floor(start * pps)
-        const w = Math.max(Math.ceil(duration * pps), 1)
-        for (let ti = 0; ti < count; ti++) {
-            const slot = slotFor(ti, count)
-            rects.push({ key: `${start}-${ti}`, x, y: slot.top, w, h: slot.bottom - slot.top })
-        }
-    }
-    return rects
-})
 
 const separatorYs = computed(() => {
     const count = trends.value.length
@@ -401,8 +378,13 @@ function drawTrends () {
         _drawnEpochCounts.set(trend.name, epochCount)
     }
 
+    // Gaps last, over every column drawn so far, since a column computed beside a gap reaches into it. Painted on
+    // each pass, as each pass may draw such a column. The separator is the SVG overlay's.
+    for (let ti = 0; ti < trendList.length; ti++) {
+        const slot = slotFor(ti, trendList.length)
+        paintGaps(ctx, interruptions.value, pps, slot.top, slot.bottom, gapFill.value)
+    }
     // Copy backing canvas to the visible display canvas.
-    // Gaps and separator are handled by the SVG overlay — no canvas drawing needed.
     trendBacking.blit(trendCanvas.value)
     drawViewbox()
 }
@@ -467,10 +449,12 @@ watch(() => props.visibleRange, () => drawViewbox())
 const refreshInterruptions = () => {
     interruptions.value = RESOURCE.getInterruptions()
 }
+// The gaps are painted onto the plot, which keeps whatever was under a gap that has moved.
+watch([interruptions, gapFill], () => { invalidate(); drawTrends() })
 
 onMounted(() => {
     RESOURCE.onPropertyChange('displayViewStart', drawViewbox, ID)
-    // Keep the reactive interruptions ref in sync so the SVG overlay updates.
+    // Keep the reactive interruptions ref in sync so the painted gaps follow them.
     RESOURCE.onPropertyChange('interruptions', refreshInterruptions, ID)
     refreshInterruptions()
     // Trends list change (removeAllTrends + rebuild, possibly with different epoch length):

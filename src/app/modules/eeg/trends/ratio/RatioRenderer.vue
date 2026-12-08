@@ -78,6 +78,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { T } from '#i18n'
 import { settingsColorToRgba } from '@epicurrents/core/util'
+import { paintGaps } from '../gapOverlay'
 import { useTrendController } from '../useTrendController'
 import type { BiosignalTrend, SettingsColor } from '@epicurrents/core/types'
 
@@ -359,18 +360,6 @@ function drawHemiTrace(
         }
     }
 
-    // ── Interruption overlay ──────────────────────────────────────────────────
-    const gapColor = (SETTINGS as Record<string, unknown> & { navigator?: { interruptionColor?: SettingsColor } })
-        .navigator?.interruptionColor
-    if (gapColor && interruptions.length) {
-        ctx.fillStyle = settingsColorToRgba(gapColor)
-        for (const { start, duration } of interruptions) {
-            const x  = Math.floor(start * pxPerSecond)
-            const gw = Math.max(Math.ceil(duration * pxPerSecond), 1)
-            ctx.fillRect(x, slot.top, gw, slot.bottom - slot.top)
-        }
-    }
-
     // ── Zero line ─────────────────────────────────────────────────────────────
     ctx.strokeStyle = settingsColorToRgba([color[0], color[1], color[2], 0.25])
     ctx.lineWidth = 1
@@ -392,6 +381,14 @@ function drawHemiTrace(
         ctx.lineTo(w, threshY)
         ctx.stroke()
         ctx.setLineDash([])
+    }
+
+    // ── Interruption overlay ──────────────────────────────────────────────────
+    // Last, over the trace and the lines, since an epoch computed beside a gap reaches into it.
+    const gapColor = (SETTINGS as Record<string, unknown> & { navigator?: { interruptionColor?: SettingsColor } })
+        .navigator?.interruptionColor
+    if (gapColor && interruptions.length) {
+        paintGaps(ctx, interruptions, pxPerSecond, slot.top, slot.bottom, settingsColorToRgba(gapColor))
     }
 }
 
