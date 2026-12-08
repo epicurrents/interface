@@ -951,13 +951,19 @@ export default defineComponent({
             ]
         },
         /**
-         * Refresh trace data in an already existing WebGL plot.
+         * Refresh trace data in an already existing WebGL plot. Nothing is read before the recording's initial setup
+         * has made its montages: its signal cache is not filling yet, so a read fails, and the montage the view is
+         * drawn in is not active yet. The first frame comes from the montage becoming active, or from the cache
+         * status covering the view when the view is drawn raw.
          */
         updateTraces () {
             if (!this.signalPlot) {
                 return
             }
             if (!this.viewRange) {
+                return
+            }
+            if (this.RESOURCE.montagesReady === false) {
                 return
             }
             // Y-axis values for each channel
@@ -1215,8 +1221,8 @@ export default defineComponent({
         }, this.ID)
         this.$nextTick(() => {
             this.drawPlot()
-            // Initial frame: the request paths wait for coverage internally, so the first
-            // update can be issued directly regardless of the cache state at mount.
+            // Initial frame: the request paths wait for coverage internally, and `updateTraces`
+            // reads nothing before the recording's setup, so the first update can be issued directly.
             this.updateTraces()
         })
         /**
