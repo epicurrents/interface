@@ -9,6 +9,7 @@ import { safeObjectFrom } from '@epicurrents/core/util'
 import type {
     BiosignalMontageGroupedTemplate,
     BiosignalMontageTemplate,
+    CommonBiosignalSettings,
     SettingsColor,
     SettingsValue,
 } from '@epicurrents/core/types'
@@ -29,7 +30,7 @@ import { getUserMontages } from '#store/userMontages'
  * for the runtime object directly, as the resolver below must, sees only this half.
  */
 type ModuleMontageSettings = {
-    defaultMontages?: { [setup: string]: [string, string][] }
+    defaultMontages?: CommonBiosignalSettings['defaultMontages']
     defaultSetups?: string[]
     extraMontages?: { [setup: string]: (BiosignalMontageTemplate | BiosignalMontageGroupedTemplate)[] }
     skipDefaultSetups?: boolean
