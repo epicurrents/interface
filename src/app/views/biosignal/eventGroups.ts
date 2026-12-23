@@ -66,7 +66,7 @@ export function eventGroupKey (event: Pick<NamedEvent, 'codes'>) {
  * with the members of its group. An ungrouped selected event is marked alone.
  * @param events - Every event of the recording.
  */
-export function focusedEventIds (events: GroupedEvent[]) {
+export function focusedEventIds (events: readonly GroupedEvent[]) {
     const ids = new Set<string>()
     // The selection is the event's own `isActive`; the focus names it so that a view computing this follows it.
     const active = eventGroupFocus.active

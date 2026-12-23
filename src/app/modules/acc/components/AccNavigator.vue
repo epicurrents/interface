@@ -331,7 +331,7 @@ export default defineComponent({
             const rowHeight = 3
             // Row end-time tracker for O(n×r) overlap assignment instead of O(n²).
             const rowEnds = [] as number[]
-            for (const event of this.RESOURCE.events) {
+            for (const event of this.RESOURCE.visibleEvents) {
                 const evtColor = colorByClass.get(event.class)
                     ?? colorByIdPrefix.find(([id]) => event.id?.startsWith(id))?.[1]
                     ?? defaultEvtColor
@@ -563,7 +563,7 @@ export default defineComponent({
     mounted () {
         // Add property update handlers
         this.RESOURCE.onPropertyChange('activeMontage', this.montageChanged, this.ID)
-        this.RESOURCE.onPropertyChange('events', this.drawNavigator, this.ID)
+        this.RESOURCE.onPropertyChange(['annotationSets', 'events'], this.drawNavigator, this.ID)
         this.RESOURCE.onPropertyChange('interruptions', this.drawNavigator, this.ID)
         // View-position changes only repaint the lightweight viewbox overlay layer (separate
         // canvas) so scrolling doesn't trigger the full navigator redraw.

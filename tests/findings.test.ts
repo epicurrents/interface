@@ -159,9 +159,10 @@ describe('policy', () => {
 })
 
 describe('saving a picked code', () => {
+    const isAnnotationEditable = vi.fn((_event: object) => true)
     const editorFor = (...editing: object[]) => {
         const dispatchPropertyChangeEvent = vi.fn()
-        const resource = { dispatchPropertyChangeEvent } as unknown as BiosignalResource
+        const resource = { dispatchPropertyChangeEvent, isAnnotationEditable } as unknown as BiosignalResource
         const events = ref(editing as unknown as BiosignalAnnotationEvent[])
         const editor = useBiosignalAnnotationEditor(resource, events, ref('edit'))
         return { dispatchPropertyChangeEvent, editor }
@@ -173,6 +174,15 @@ describe('saving a picked code', () => {
         editor.saveEventEdits({ class: 'event', codes: { hed: 'Eye-blink-artifact' }, label: 'x' })
         expect(event.codes).toEqual({ hed: 'Eye-blink-artifact' })
         expect(dispatchPropertyChangeEvent).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves an event that can no longer be edited as it is', () => {
+        const event = { class: 'event', codes: {}, label: 'x' }
+        const { dispatchPropertyChangeEvent, editor } = editorFor(event)
+        isAnnotationEditable.mockReturnValueOnce(false)
+        editor.saveEventEdits({ class: 'event', label: 'y' })
+        expect(event.label).toBe('x')
+        expect(dispatchPropertyChangeEvent).not.toHaveBeenCalled()
     })
 
     it('removes a code and reports nothing when nothing changed', () => {

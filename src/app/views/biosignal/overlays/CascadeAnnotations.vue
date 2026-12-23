@@ -20,7 +20,7 @@ import { defineComponent, PropType, Ref, ref } from 'vue'
 import { settingsColorToRgba } from '@epicurrents/core/util'
 import { useStore } from 'vuex'
 import { useBiosignalContext } from '#config'
-import { eventDisplayName } from '#app/views/biosignal/eventNames'
+import { eventDisplayName, nameWithinSet } from '#app/views/biosignal/eventNames'
 import type {
     BiosignalAnnotationEvent,
     BiosignalCascadeMontage,
@@ -110,7 +110,7 @@ export default defineComponent({
             const reach = pageLength * rowCount
             const viewEnd = viewStart + reach
             const next: AnnotationBar[] = []
-            for (const event of this.RESOURCE.events as BiosignalAnnotationEvent[]) {
+            for (const event of this.RESOURCE.visibleEvents) {
                 const end = event.start + (event.duration || 0)
                 if (end <= viewStart || event.start >= viewEnd) {
                     continue
@@ -124,8 +124,8 @@ export default defineComponent({
                     continue
                 }
                 const color = settingsColorToRgba(this.resolveColor(event))
-                const title = eventDisplayName(event, this.SETTINGS.annotations.classes)
-                              + (event.text ? '\n' + event.text : '')
+                const name = eventDisplayName(event, this.SETTINGS.annotations.classes)
+                const title = nameWithinSet(name, event, this.RESOURCE) + (event.text ? '\n' + event.text : '')
                 // Spot events: vertical line spanning the full row band at the event's x.
                 if (!event.duration) {
                     const range = cascade.getRowTimeRange(startRow)
@@ -185,7 +185,7 @@ export default defineComponent({
         )
     },
     mounted () {
-        this.RESOURCE.onPropertyChange('events', this.updateAnnotations, this.ID)
+        this.RESOURCE.onPropertyChange(['annotationSets', 'events'], this.updateAnnotations, this.ID)
         this.RESOURCE.onPropertyChange('viewStart', this.updateAnnotations, this.ID)
         this.RESOURCE.onPropertyChange('displayViewStart', this.updateAnnotations, this.ID)
         this.RESOURCE.onPropertyChange('activeMontage', this.updateAnnotations, this.ID)

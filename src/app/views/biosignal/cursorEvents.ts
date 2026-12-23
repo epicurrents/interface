@@ -26,7 +26,7 @@ export type CursorEventMatcher = (event: BiosignalAnnotationEvent) => boolean
  * @param events - The events to search.
  * @param time - The cursor's position, in seconds from the start of the recording.
  */
-export function eventsAtTime (events: BiosignalAnnotationEvent[], time: number) {
+export function eventsAtTime (events: readonly BiosignalAnnotationEvent[], time: number) {
     return events.filter(event => event.duration > 0 && event.start <= time && time < event.start + event.duration)
 }
 
@@ -39,7 +39,7 @@ export class CursorEventAnnouncer {
     /** The events last announced, as their sorted ids, so an unchanged set is not announced again. */
     protected _announced = ''
     protected _matcher: CursorEventMatcher | null = null
-    protected _resource: Pick<BiosignalResource, 'events' | 'id' | 'recordMontage'> | null = null
+    protected _resource: Pick<BiosignalResource, 'id' | 'recordMontage' | 'visibleEvents'> | null = null
     protected _time: number | null = null
 
     /**
@@ -49,7 +49,7 @@ export class CursorEventAnnouncer {
      * @param matcher - Which events count, or null when none do.
      */
     announce (
-        resource: Pick<BiosignalResource, 'events' | 'id' | 'recordMontage'>,
+        resource: Pick<BiosignalResource, 'id' | 'recordMontage' | 'visibleEvents'>,
         time: number | null,
         matcher: CursorEventMatcher | null,
     ) {
@@ -59,7 +59,7 @@ export class CursorEventAnnouncer {
         this._resource = resource
         this._time = time
         this._matcher = matcher
-        const events = time === null || !matcher ? [] : eventsAtTime(resource.events ?? [], time).filter(matcher)
+        const events = time === null || !matcher ? [] : eventsAtTime(resource.visibleEvents ?? [], time).filter(matcher)
         const key = events.map(event => event.id).sort().join('\n')
         if (key === this._announced) {
             return

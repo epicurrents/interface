@@ -118,11 +118,16 @@ import { useStore } from "vuex"
 import { useAppContext } from "#config"
 import { getModuleProperty, isModuleProperty } from "#config/properties"
 import { isTrendOffered, offeredTrends } from "#app/modules/eeg/config"
+import {
+    annotationSetName,
+    applyAnnotationSetChoices,
+    chooseAnnotationSetVisible,
+} from "#app/views/biosignal/annotationSets"
 import { montageEditorTarget } from "#app/modules/eeg/userMontages"
 import { T } from "#i18n"
 // Import this synchronously
 import { MenuItem, MenubarItem } from "#types/interface"
-import type { BiosignalResource, EpicurrentsApp } from "@epicurrents/core/types"
+import type { AnnotationSet, BiosignalResource, EpicurrentsApp } from "@epicurrents/core/types"
 import type { EegResource } from "@epicurrents/eeg-module/types"
 import { EpiCStore } from "#store"
 
@@ -328,6 +333,53 @@ export default defineComponent({
         }
         /** Is an EEG recording open in the biosignal view. */
         const eegRecordingOpen = () => APP.view.name === 'biosignal' && activeEegRecording() !== null
+        /** The annotation sets of the active recording, when it has any besides its default set. */
+        const annotationSets = (): readonly AnnotationSet[] => {
+            const resource = APP.activeDataset?.activeResources[0] as BiosignalResource | undefined
+            const sets = resource?.annotationSets ?? []
+            return sets.length > 1 ? sets : []
+        }
+        /**
+         * One item per annotation set of the active recording, each showing and hiding its set, and below them one per
+         * set that can be edited, choosing it as the one being edited, when there is a choice.
+         */
+        const annotationSetItems = () => {
+            const sets = annotationSets()
+            const open = sets.filter(set => !set.locked)
+            const resource = APP.activeDataset?.activeResources[0] as BiosignalResource | undefined
+            const items = sets.map(set => ({
+                icon: ['', 'check'],
+                id: `annotation-set:${set.id}`,
+                enabled: true,
+                keepOpen: true,
+                // The number of events tells a set with nothing marked from one hidden.
+                label: `${annotationSetName(set)} (${set.events.length})`,
+                onclick: () => {
+                    const current = annotationSets().find(s => s.id === set.id)
+                    if (current && APP.activeDataset) {
+                        chooseAnnotationSetVisible(APP.activeDataset.id, set.id, !current.visible)
+                        resource?.setAnnotationSetVisible(set.id, !current.visible)
+                    }
+                },
+                selected: set.visible,
+            }))
+            const choices = open.length < 2 ? [] : open.map(set => ({
+                icon: ['', 'pencil'],
+                id: `edit-annotation-set:${set.id}`,
+                enabled: true,
+                keepOpen: true,
+                label: T('Edit: {name}', 'AppMenubar', { name: annotationSetName(set) }),
+                onclick: () => {
+                    resource?.setActiveAnnotationSet(set.id)
+                },
+                selected: set.id === resource?.activeAnnotationSet,
+            }))
+            return [
+                ...items,
+                ...(choices.length ? [{ id: 'edit-annotation-set-divider', type: 'divider' }] : []),
+                ...choices,
+            ] as unknown as MenuItem[]
+        }
         const menubarItems = [
             fileMenu,
             ////////////////      EDIT      /////////////////
@@ -480,6 +532,25 @@ export default defineComponent({
                         reloadOn: [
                             ['set-view'],
                             (item: MenuItem) => {
+                                item.visible = APP.view.name === 'biosignal'
+                            }
+                        ],
+                    },
+                    {
+                        // One item per annotation set of the open recording. Sets are added by the host, possibly after
+                        // the recording has opened, so the items are rebuilt whenever the sets of the recording change
+                        // (`followAnnotationSets`).
+                        id: 'annotation-sets',
+                        type: 'menu',
+                        enabled: annotationSets().length > 0,
+                        items: annotationSetItems(),
+                        label: T('Annotations', 'AppMenubar'),
+                        visible: APP.view.name === 'biosignal',
+                        reloadOn: [
+                            ['set-view', 'set-active-dataset', 'set-active-resource', 'annotation-sets-changed'],
+                            (item: MenuItem) => {
+                                item.enabled = annotationSets().length > 0
+                                item.items = annotationSetItems()
                                 item.visible = APP.view.name === 'biosignal'
                             }
                         ],
@@ -683,12 +754,15 @@ export default defineComponent({
             visible: true,
         } as MenubarItem)
         const visibleMenus = reactive([] as MenubarItem[])
+        /** The recording whose annotation sets the menu follows. */
+        let followedResource = null as null | BiosignalResource
         let unsubscribeActions = null as null | (() => void)
         let unsubscribeExportTargets = null as null | (() => void)
         let unsubscribeMutations = null as null | (() => void)
         return {
             exportTargetItems,
             fileMenu,
+            followedResource,
             menubarItems,
             // Menubar options have a dedicated property
             options,
@@ -818,6 +892,33 @@ export default defineComponent({
                 }
             }
         },
+        /**
+         * Follow the annotation sets of the active recording, in place of those of the one followed before, and show
+         * them as the reader last chose in the dataset. A set added later gets its choice when it appears.
+         */
+        followAnnotationSets () {
+            const dataset = this.$store.state.APP.activeDataset
+            const active = dataset?.activeResources[0] as BiosignalResource | undefined
+            if (this.followedResource?.id === active?.id) {
+                return
+            }
+            this.followedResource?.removeAllEventListeners('AppMenubar')
+            this.followedResource = active ?? null
+            if (!dataset || !active) {
+                return
+            }
+            const applied = new Set<string>()
+            active.onPropertyChange(
+                // The number of events is shown with each set, and an edit changes it.
+                ['annotationSets', 'events'],
+                () => {
+                    applyAnnotationSetChoices(dataset.id, active, applied)
+                    this._dispatchReload('annotation-sets-changed')
+                },
+                'AppMenubar',
+            )
+            applyAnnotationSetChoices(dataset.id, active, applied)
+        },
         handleItemSelect (event: CustomEvent) {
             const selectedItem = event.detail.item as HTMLElement
             // Check if the selected item has a 'keepOpen' property.
@@ -922,12 +1023,15 @@ export default defineComponent({
         this.unsubscribeMutations = this.$store.subscribe((mutation) => {
             if (mutation.type === 'set-fullscreen' || mutation.type === 'toggle-expand-viewer') {
             } else {
+                this.followAnnotationSets()
                 this._dispatchReload(mutation.type)
             }
         })
+        this.followAnnotationSets()
     },
     beforeUnmount () {
         this.removePropertyChangeHandlers()
+        this.followedResource?.removeAllEventListeners('AppMenubar')
         if (this.unsubscribeActions) {
             this.unsubscribeActions()
         }

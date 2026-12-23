@@ -35,14 +35,14 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
     )
 
     function addRedoAction (action: string, ...args: unknown[]) {
-        redoableActions.value.push({ action, args: Array.isArray(args) ? args : [args] })
+        redoableActions.value.push({ action, annotationSet: resource.activeAnnotationSet, args })
         if (!store.state.APP.hasRedoableAction) {
             store.commit('set-redoable-action', true)
         }
     }
 
     function addUndoAction (action: string, isOriginal: boolean, ...args: unknown[]) {
-        undoableActions.value.push({ action, args: Array.isArray(args) ? args : [args] })
+        undoableActions.value.push({ action, annotationSet: resource.activeAnnotationSet, args })
         if (isOriginal && redoableActions.value.length) {
             redoableActions.value.splice(0)
             store.commit('set-redoable-action', false)
@@ -76,11 +76,19 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
         return removed
     }
 
+    /**
+     * Make the annotation set `action` was done in the active one, so that undoing and redoing change that set. False
+     * when the resource no longer has the set: the action is dropped then, rather than done to another set.
+     */
+    function returnToSet (action: UndoOrRedoAction) {
+        return action.annotationSet === undefined || resource.setActiveAnnotationSet(action.annotationSet)
+    }
+
     function undoAction () {
         const lastAction = undoableActions.value.pop()
         if (lastAction) {
             const args = lastAction.args as unknown[]
-            switch (lastAction.action) {
+            switch (returnToSet(lastAction) ? lastAction.action : null) {
                 case 'add-events':
                 case 'add-annotations': {
                     const addedEvents = args as BiosignalAnnotationEvent[]
@@ -89,8 +97,8 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
                     break
                 }
                 case 'add-labels': {
-                    const addedLabels = args as BiosignalAnnotationEvent[]
-                    const deletedLabels = resource.removeEvents({ source: 'user' }, ...addedLabels)
+                    const addedLabels = args as AnnotationLabel[]
+                    const deletedLabels = resource.removeLabels({ source: 'user' }, ...addedLabels)
                     addRedoAction(lastAction.action, ...deletedLabels)
                     break
                 }
@@ -101,8 +109,8 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
                     break
                 }
                 case 'remove-labels': {
-                    const delLabels = args as BiosignalAnnotationEvent[]
-                    resource.addEvents({ source: 'user' }, ...delLabels)
+                    const delLabels = args as AnnotationLabel[]
+                    resource.addLabels({ source: 'user' }, ...delLabels)
                     addRedoAction(lastAction.action, ...delLabels)
                     break
                 }
@@ -117,7 +125,7 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
         const lastAction = redoableActions.value.pop()
         if (lastAction) {
             const args = lastAction.args as unknown[]
-            switch (lastAction.action) {
+            switch (returnToSet(lastAction) ? lastAction.action : null) {
                 case 'add-events':
                 case 'add-annotations': {
                     const events = args as BiosignalAnnotationEvent[]
@@ -129,6 +137,18 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
                     const delEvents = args as BiosignalAnnotationEvent[]
                     resource.removeEvents({ source: 'user' }, ...delEvents)
                     addUndoAction(lastAction.action, false, ...delEvents)
+                    break
+                }
+                case 'add-labels': {
+                    const labels = args as AnnotationLabel[]
+                    resource.addLabels({ source: 'user' }, ...labels)
+                    addUndoAction(lastAction.action, false, ...labels)
+                    break
+                }
+                case 'remove-labels': {
+                    const delLabels = args as AnnotationLabel[]
+                    resource.removeLabels({ source: 'user' }, ...delLabels)
+                    addUndoAction(lastAction.action, false, ...delLabels)
                     break
                 }
             }
@@ -144,8 +164,10 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
             if (undo.action === 'remove-events') {
                 const removed = undoableActions.value.splice(i, 1)[0]
                 const args = removed.args as BiosignalAnnotationEvent[]
-                resource.addEvents({ source: 'user' }, ...args)
-                addRedoAction(removed.action, ...args)
+                if (returnToSet(removed)) {
+                    resource.addEvents({ source: 'user' }, ...args)
+                    addRedoAction(removed.action, ...args)
+                }
                 return
             }
         }
@@ -157,8 +179,10 @@ export function useBiosignalAnnotations (resource: BiosignalResource) {
             if (undo.action === 'remove-labels') {
                 const removed = undoableActions.value.splice(i, 1)[0]
                 const args = removed.args as AnnotationLabel[]
-                resource.addLabels({ source: 'user' }, ...args)
-                addRedoAction(removed.action, ...args)
+                if (returnToSet(removed)) {
+                    resource.addLabels({ source: 'user' }, ...args)
+                    addRedoAction(removed.action, ...args)
+                }
                 return
             }
         }

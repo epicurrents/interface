@@ -81,6 +81,25 @@ export function eventDisplayName (
 }
 
 /**
+ * The name `event` is shown by on `resource`: `name`, led by the annotator when the event belongs to an annotation set
+ * other than the active one, since the sets of several annotators are shown over the same signal.
+ * @param name - The display name of the event.
+ * @param event - The event.
+ * @param resource - The resource the event is on.
+ */
+export function nameWithinSet (
+    name: string,
+    event: { annotator?: string | null },
+    resource: { activeAnnotationSet: string, annotationSets: readonly { id: string, label: string }[] },
+) {
+    // The events of a named set carry its label as their annotator.
+    const inOtherSet = !!event.annotator && resource.annotationSets.some(
+        set => set.label === event.annotator && set.id !== resource.activeAnnotationSet
+    )
+    return inOtherSet ? `${event.annotator}: ${name}` : name
+}
+
+/**
  * The code an event is named by: the code of the first registered standard the event carries a non-empty code in, or
  * `null` when it carries none.
  * @param event - The event.

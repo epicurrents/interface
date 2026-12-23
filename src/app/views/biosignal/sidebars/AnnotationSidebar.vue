@@ -50,10 +50,10 @@
                 </div>
                 <div class="events-content">
                     <wa-scroller orientation="vertical">
-                        <div v-if="!RESOURCE.events.length" class="placeholder">
+                        <div v-if="!RESOURCE.visibleEvents.length" class="placeholder">
                             {{ $t('No events') }}
                         </div>
-                        <div v-for="(event, idy) of RESOURCE.events" :key="`eeg-event-${idy}`"
+                        <div v-for="(event, idy) of RESOURCE.visibleEvents" :key="`eeg-event-${idy}`"
                             :class="['row', { 'grouped': focusedIds.has(event.id) }]"
                             @click="goToEvent(event.start)"
                             @pointerenter="focusGroup(event)"
@@ -81,7 +81,7 @@
                                 class="group"
                                 :title="$t('Finding group {number}', { number: groupNumber(event) })"
                             >{{ groupNumber(event) }}</div>
-                            <div v-if="!event.locked" class="action" @click="removeEvent($event, event.id)">
+                            <div v-if="editableIds.has(event.id)" class="action" @click="removeEvent($event, event.id)">
                                 <app-icon name="trash" :title="$t('Remove event')"></app-icon>
                             </div>
                         </div>
@@ -175,11 +175,11 @@ import { useBiosignalContext } from "#config"
 // Reimport these to use as types.
 import type { default as WaTabGroup } from "@awesome.me/webawesome/dist/components/tab-group/tab-group.js"
 import type { default as WaTextarea } from "@awesome.me/webawesome/dist/components/textarea/textarea.js"
-import { settingsColorToRgba } from "@epicurrents/core/util"
+import { DEFAULT_KEY, settingsColorToRgba } from "@epicurrents/core/util"
 import type { BiosignalAnnotationEvent } from '@epicurrents/core/types'
 import { PlotSelection } from '#app/views/biosignal/types'
 import { eventGroup, eventGroupFocus, eventGroupKey, focusedEventIds } from '#app/views/biosignal/eventGroups'
-import { eventDisplayName } from '#app/views/biosignal/eventNames'
+import { eventDisplayName, nameWithinSet } from '#app/views/biosignal/eventNames'
 import { eventTimeLabel, eventTimeTitle, eventTimeWidth } from '#app/views/biosignal/eventTime'
 import { Log } from "scoped-event-log"
 import { ResourceLabel } from '@epicurrents/core'
@@ -275,9 +275,13 @@ export default defineComponent({
             const borderColor = settingsColorToRgba(this.SETTINGS.border.bottom.color)
             return `${borderStyle} ${borderWidth}px ${borderColor}`
         },
+        /** The events that can be removed: the unlocked ones of the active annotation set. */
+        editableIds (): Set<string> {
+            return new Set(this.RESOURCE.events.filter(event => !event.locked).map(event => event.id))
+        },
         /** The events marked with what the reader points at, so a group's members show together. */
         focusedIds (): Set<string> {
-            return focusedEventIds(this.RESOURCE.events)
+            return focusedEventIds(this.RESOURCE.visibleEvents)
         },
         hasAnnotationConnector (): boolean {
             const dataset = this.$store.state.APP.activeDataset
@@ -300,8 +304,11 @@ export default defineComponent({
             if (this.SETTINGS.annotations.saveToDataset) {
                 const dataset = this.$store.state.APP.activeDataset
                 if (dataset?.hasOutputSource) {
+                    // The annotations written are those of the active set, so each set has a file of its own.
+                    const set = this.RESOURCE.activeAnnotationSet
+                    const suffix = set === DEFAULT_KEY ? '' : `_${set.replace(/[^\w-]/g, '_')}`
                     dataset.writeToOutputDataSource(
-                        this.RESOURCE.name + '_annotations.json',
+                        `${this.RESOURCE.name}_annotations${suffix}.json`,
                         this.exportAnnotations()
                     ).then(result => {
                         if (!result.success && !this.cannotWriteMessageDisplayed) {
@@ -383,7 +390,8 @@ export default defineComponent({
          * @param event - The annotation event.
          */
         eventName (event: BiosignalAnnotationEvent) {
-            return eventDisplayName(event, this.SETTINGS.annotations.classes, label => this.$t(label)) || this.$t('Event')
+            const name = eventDisplayName(event, this.SETTINGS.annotations.classes, label => this.$t(label))
+            return nameWithinSet(name || this.$t('Event'), event, this.RESOURCE)
         },
         exportAnnotations () {
             if (!this.RESOURCE.events.length && !this.RESOURCE.labels.length) {

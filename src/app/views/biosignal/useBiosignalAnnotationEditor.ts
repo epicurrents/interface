@@ -62,7 +62,8 @@ export function useBiosignalAnnotationEditor (
         const changed = props.codes
             ? [...new Set([...Object.keys(shown), ...Object.keys(edited)])].filter(std => shown[std] !== edited[std])
             : []
-        for (const event of editingEvents.value) {
+        // The set being edited may have changed or been locked while the editor was open.
+        for (const event of editingEvents.value.filter(event => resource.isAnnotationEditable(event))) {
             if (changed.length) {
                 const codes = { ...codesOf(event) }
                 for (const standard of changed) {

@@ -9,6 +9,7 @@ import {
     codedEventDescription,
     codedEventName,
     eventDisplayName,
+    nameWithinSet,
     primaryEventCode,
     registerCodeNamer,
     resetCodeNamers,
@@ -87,6 +88,25 @@ describe('a new event', () => {
         expect(event.label).toBe('')
         expect(event.start).toBe(2)
         expect(event.duration).toBe(1)
+    })
+})
+
+describe('the name of an event in an annotation set', () => {
+    const resource = {
+        activeAnnotationSet: 'a',
+        annotationSets: [
+            { id: 'default', label: '' }, { id: 'a', label: 'Rater A' }, { id: 'b', label: 'Rater B' },
+        ],
+    }
+
+    it('is led by the annotator', () => {
+        expect(nameWithinSet('Seizure', { annotator: 'Rater B' }, resource)).toBe('Rater B: Seizure')
+    })
+
+    it('is left as it is for an event of the active set, and of none by name', () => {
+        expect(nameWithinSet('Seizure', { annotator: 'Someone' }, resource)).toBe('Seizure')
+        expect(nameWithinSet('Seizure', { annotator: '' }, resource)).toBe('Seizure')
+        expect(nameWithinSet('Seizure', { annotator: 'Rater A' }, resource)).toBe('Seizure')
     })
 })
 

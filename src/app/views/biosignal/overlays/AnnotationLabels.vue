@@ -14,7 +14,7 @@
                     { 'active': context.event.isActive },
                     { 'grouped': !context.event.isActive && focusedIds.has(context.event.id) },
                     { 'hovered': hoveredId === id },
-                    { 'locked': context.event.locked },
+                    { 'locked': isLocked(context.event) },
                     { 'spot': !context.event.duration },
                     { 'whole-line': hoveredId === id && hoverWholeLine }
                 ]"
@@ -27,7 +27,7 @@
                 @pointerup.prevent.stop="handleAnnotationPointerup(id, $event)"
             >
                 <div id="wrapper" class="labelwrapper">
-                    <div v-if="context.event.duration && !context.extendsLeft && !context.event.locked"
+                    <div v-if="context.event.duration && !context.extendsLeft && !isLocked(context.event)"
                         id="start"
                         class="resize"
                         @pointerdown.prevent="handleStartPointerDown(id, $event)"
@@ -45,7 +45,7 @@
                     >
                         {{ eventName(context.event) }}
                     </button>
-                    <div v-if="context.event.duration && !context.extendsRight && !context.event.locked"
+                    <div v-if="context.event.duration && !context.extendsRight && !isLocked(context.event)"
                         id="end"
                         class="resize"
                         @pointerdown.prevent="handleEndPointerDown(id, $event)"
@@ -77,7 +77,7 @@ import { EventScopes } from "@epicurrents/core"
 import { InterfaceEvents } from "#events/EventTypes"
 import { eventElectrodeNames, resolveEventChannelIndices } from "#app/views/biosignal/eventChannels"
 import { eventGroupFocus, eventGroupKey, focusedEventIds } from "#app/views/biosignal/eventGroups"
-import { codedEventDescription, eventDisplayName } from "#app/views/biosignal/eventNames"
+import { codedEventDescription, eventDisplayName, nameWithinSet } from "#app/views/biosignal/eventNames"
 import { useStore } from "vuex"
 import { useBiosignalContext } from "#config"
 import { NO_POINTER_BUTTON_DOWN } from "#util"
@@ -149,6 +149,8 @@ export default defineComponent({
     },
     setup () {
         const store = useStore()
+        /** Ids of the events of the active annotation set, which are the ones open to edits. */
+        const activeSetIds = ref(new Set<string>())
         const annotationContexts = ref(new Map<string, AnnotationContext>())
         const draggingAnnotation = {
             anchor: 'start' as 'start' | 'end',
@@ -177,6 +179,7 @@ export default defineComponent({
         // Unsubscribe from store mutations
         const unsubscribe = ref(null as (() => void) | null)
         return {
+            activeSetIds,
             /** References to contexts of currently visible annotations. */
             annotationContexts,
             /** Reference to an annotation currently being dragged. */
@@ -213,7 +216,7 @@ export default defineComponent({
     computed: {
         /** The events marked with what the reader points at, so a group's members show together. */
         focusedIds (): Set<string> {
-            return focusedEventIds(this.RESOURCE.events)
+            return focusedEventIds(this.RESOURCE.visibleEvents)
         },
         annotationStyles (): string {
             const styles = [
@@ -238,7 +241,7 @@ export default defineComponent({
         activateAnnotation (event: BiosignalAnnotationEvent) {
             // First deactivate all other annotations.
             // TODO: Multiple active annotations at the same time?
-            for (const evt of this.RESOURCE.events) {
+            for (const evt of this.RESOURCE.visibleEvents) {
                 if (evt.isActive) {
                     evt.isActive = false
                 }
@@ -338,7 +341,8 @@ export default defineComponent({
          * @param event - The annotation event.
          */
         eventName (event: BiosignalAnnotationEvent) {
-            return eventDisplayName(event, this.SETTINGS.annotations.classes, label => this.$t(label)) || this.$t('Event')
+            const name = eventDisplayName(event, this.SETTINGS.annotations.classes, label => this.$t(label))
+            return nameWithinSet(name || this.$t('Event'), event, this.RESOURCE)
         },
         /**
          * The native title of an event's label: its name and, on a line of its own, its text.
@@ -442,7 +446,7 @@ export default defineComponent({
                 }
             }
             // Only allow drag on unlocked spot annotations.
-            if (context.event.duration || context.event.locked) {
+            if (context.event.duration || this.isLocked(context.event)) {
                 return
             }
             this.draggingAnnotation = {
@@ -510,7 +514,7 @@ export default defineComponent({
                 }
                 this.lastClicked = { button: INDEX_NOT_ASSIGNED, id: null, timestamp: 0 }
                 this.editingAnnotation = null
-            } else if (context.event.locked) {
+            } else if (this.isLocked(context.event)) {
                 // Locked annotations cannot be dragged, so a single click safely activates them.
                 this.activateAnnotation(context.event)
             }
@@ -579,7 +583,7 @@ export default defineComponent({
             if (event.key === 'Delete') {
                 // Handle delete event in keyup so it can be cancelled by hitting Escape before the key is released.
                 for (const context of this.annotationContexts.values()) {
-                    if (context.event.isActive && !context.event.locked) {
+                    if (context.event.isActive && !this.isLocked(context.event)) {
                         // Stop drag action if one is active.
                         if (this.draggingAnnotation.context?.event.id === context.event.id) {
                             this.draggingAnnotation.context = null
@@ -679,6 +683,13 @@ export default defineComponent({
                 this.updateHoverHighlights()
             }
         },
+        /**
+         * Whether `event` is closed to edits: locked, or in an annotation set other than the active one.
+         * @param event - The annotation event.
+         */
+        isLocked (event: BiosignalAnnotationEvent) {
+            return event.locked || !this.activeSetIds.has(event.id)
+        },
         removePointerLeaveHandler (handler: (event?: PointerEvent) => void) {
             for (let i=0; i<this.pointerLeaveHandlers.length; i++) {
                 if (this.pointerLeaveHandlers[i] === handler) {
@@ -692,7 +703,7 @@ export default defineComponent({
          * @param end - New annotation end position (in recording seconds).
          */
         setAnnotationEnd (context: AnnotationContext, end: number) {
-            if (context.event.locked) {
+            if (this.isLocked(context.event)) {
                 return
             }
             if (this.SETTINGS.annotations.containWithinRecording && end >= this.RESOURCE.totalDuration) {
@@ -724,7 +735,7 @@ export default defineComponent({
          * @param start - New annotation start position (in recording seconds).
          */
         setAnnotationStart (context: AnnotationContext, start: number) {
-            if (context.event.locked) {
+            if (this.isLocked(context.event)) {
                 return
             }
             if (this.SETTINGS.annotations.containWithinRecording && start < 0) {
@@ -780,7 +791,8 @@ export default defineComponent({
         updateAnnotations () {
             // Store visible annotation IDs to prune the annotation map later.
             const visibleAnnoIds = [] as string[]
-            for (const event of this.RESOURCE.events) {
+            this.activeSetIds = new Set(this.RESOURCE.events.map(event => event.id))
+            for (const event of this.RESOURCE.visibleEvents) {
                 // Channel annotations are always visible in raw signal view, but may not be in every montage.
                 if (event.channels?.length && this.RESOURCE.activeMontage) {
                     // Resolved together rather than one reference at a time: a name can match
@@ -925,7 +937,7 @@ export default defineComponent({
                 annoLabel.style.textAlign = `left`
                 lblWrapper.style.borderLeft = `none`
                 lblWrapper.style.borderRight = `solid 1px ${settingsColorToRgba(context.color)}`
-                lblWrapper.style.cursor = context.event.locked ? 'default' : 'pointer'
+                lblWrapper.style.cursor = this.isLocked(context.event) ? 'default' : 'pointer'
             }
             // Each label must be processed in the next tick or the label's DOM properties won't be available yet.
             this.$nextTick(() => {
@@ -1077,7 +1089,7 @@ export default defineComponent({
     mounted () {
         // Add property update handlers
         this.RESOURCE.onPropertyChange('activeMontage', this.updateAnnotations, this.ID)
-        this.RESOURCE.onPropertyChange('events', this.updateAnnotations, this.ID)
+        this.RESOURCE.onPropertyChange(['annotationSets', 'events'], this.updateAnnotations, this.ID)
         this.RESOURCE.onPropertyChange('displayViewStart', this.updateAnnotations, this.ID)
         //this.RESOURCE.onPropertyChange('pageLength', this.updateAnnotations, this.ID)
         // Cancel all ongoing drag events if the view start changes.

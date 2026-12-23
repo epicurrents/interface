@@ -64,12 +64,12 @@ const componentKeys = (source: string): Set<string> => {
 /**
  * Translation calls that pass a named-parameter object, with their key.
  *
- * Matches both `$t(...)` and the `T(...)` helper, and joins a key split across
- * concatenated string literals — a long message is usually written that way, and the
- * key vue-i18n looks up is the concatenation.
+ * Matches both `$t(...)` and the `T(...)` helper, whose component name may stand before the parameters, and joins a key
+ * split across concatenated string literals — a long message is usually written that way, and the key vue-i18n looks up
+ * is the concatenation.
  */
 const interpolatingCalls = (source: string): { key: string, line: number }[] => {
-    const call = /(?:\$t|\bT)\(\s*((?:'[^']*'|"[^"]*")(?:\s*\+\s*(?:'[^']*'|"[^"]*"))*)\s*,\s*\{/g
+    const call = /(?:\$t|\bT)\(\s*((?:'[^']*'|"[^"]*")(?:\s*\+\s*(?:'[^']*'|"[^"]*"))*)\s*,\s*(?:(?:[\w$.!]+|'[^']*'|"[^"]*")\s*,\s*)?\{/g
     const calls: { key: string, line: number }[] = []
     for (const match of source.matchAll(call)) {
         const key = [...match[1].matchAll(/'([^']*)'|"([^"]*)"/g)]

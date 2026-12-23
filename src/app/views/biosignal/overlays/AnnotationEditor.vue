@@ -150,7 +150,7 @@ export default defineComponent({
             return this.isLocked ? 'lock' : this.action === 'new' ? 'bookmark-plus' : 'pencil'
         },
         isLocked (): boolean {
-            return this.action === 'edit' && this.annotation.locked
+            return this.action === 'edit' && !this.RESOURCE.isAnnotationEditable(this.annotation)
         },
         /** The name the annotation is shown by while its text is left blank. */
         labelPlaceholder (): string {
@@ -227,7 +227,7 @@ export default defineComponent({
          * @param annotation - The annotation the editor was open on.
          */
         keepDraft (annotation: Annotation) {
-            if (this.saved || (this.action === 'edit' && annotation.locked)) {
+            if (this.saved || (this.action === 'edit' && !this.RESOURCE.isAnnotationEditable(annotation))) {
                 return
             }
             keepAnnotationDraft(

@@ -354,8 +354,9 @@ export default defineComponent({
             })
             // Draw event annotations.
             const annoRows = new Map<number, number>()
-            for (let i=0; i<this.RESOURCE.events.length; i++) {
-                const anno = this.RESOURCE.events[i]
+            const events = this.RESOURCE.visibleEvents
+            for (let i=0; i<events.length; i++) {
+                const anno = events[i]
                 let annoColor = settingsColorToRgba(this.SETTINGS.navigator.annotationColor)
                 for (const annoClass of Object.values(this.SETTINGS.annotations.classes)) {
                     if (anno.class === annoClass.name) {
@@ -374,7 +375,7 @@ export default defineComponent({
                 // Determine next available row to avoid overlap
                 const overlapRows = [] as number[]
                 for (let j=0; j<i; j++) {
-                    const otherAnno = this.RESOURCE.events[j]
+                    const otherAnno = events[j]
                     if (!otherAnno.duration) {
                         continue
                     }
@@ -552,6 +553,7 @@ export default defineComponent({
         // Add property update handlers.
         // Drawing the navigator is slow, only update it on major property changes.
         this.RESOURCE.onPropertyChange([
+            'annotationSets',
             'events',
             'sensitivity',
             'signalCacheStatus',

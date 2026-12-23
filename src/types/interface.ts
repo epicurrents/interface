@@ -285,4 +285,6 @@ export type UndoOrRedoAction = {
     action: string
     /** Array of arguments to use. */
     args: unknown
+    /** Id of the annotation set the action was done in. */
+    annotationSet?: string
 }

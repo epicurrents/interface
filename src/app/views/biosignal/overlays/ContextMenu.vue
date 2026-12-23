@@ -155,7 +155,7 @@ export default defineComponent({
                 return null
             }
             const annotation = target === 'annotation'
-                ? this.RESOURCE.events.find(e => e.id === (this.context.props as AnnotationProps).id) ?? null
+                ? this.RESOURCE.visibleEvents.find(e => e.id === (this.context.props as AnnotationProps).id) ?? null
                 : null
             if (target === 'annotation' && !annotation) {
                 return null

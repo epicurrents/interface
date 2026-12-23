@@ -22,7 +22,7 @@ const event = (id: string, start: number, duration: number, channels: (number | 
 
 /** A recording of three contacts, with seizure events spreading from LA1 to LA2 and an artefact on LB1. */
 const recording = () => ({
-    events: [
+    visibleEvents: [
         event('onset', 10, 20, ['LA1'], 'Focal-onset-epileptic-seizure'),
         event('spread', 15, 10, [1], '(Electroencephalographic-seizure, Finding-amplitude/100 uV)'),
         event('artefact', 12, 5, ['LB1'], 'Eye-blink-artifact'),
@@ -58,7 +58,7 @@ const SEIZURES = { hed: ['Epileptic-seizure', 'Electroencephalographic-seizure']
 
 describe('the events under the cursor', () => {
     it('are those whose span holds the time, from their start up to their end', () => {
-        const { events } = recording()
+        const { visibleEvents: events } = recording()
         expect(eventsAtTime(events, 10).map(e => e.id)).toEqual(['onset'])
         expect(eventsAtTime(events, 15).map(e => e.id)).toEqual(['onset', 'spread', 'artefact'])
         expect(eventsAtTime(events, 25).map(e => e.id)).toEqual(['onset'])
@@ -66,20 +66,20 @@ describe('the events under the cursor', () => {
     })
 
     it('leave out an instant event, which spans no time', () => {
-        expect(eventsAtTime(recording().events, 15).map(e => e.id)).not.toContain('marker')
+        expect(eventsAtTime(recording().visibleEvents, 15).map(e => e.id)).not.toContain('marker')
     })
 })
 
 describe('the EEG matcher', () => {
     it('counts a listed HED term and every term below it, by any tag of a code', () => {
         const matches = cursorEventMatcher(SEIZURES, index)!
-        const { events } = recording()
+        const { visibleEvents: events } = recording()
         expect(events.filter(matches).map(e => e.id)).toEqual(['onset', 'spread', 'marker'])
     })
 
     it('counts only the listed terms themselves before the index is loaded', () => {
         const matches = cursorEventMatcher(SEIZURES, null)!
-        expect(recording().events.filter(matches).map(e => e.id)).toEqual(['spread', 'marker'])
+        expect(recording().visibleEvents.filter(matches).map(e => e.id)).toEqual(['spread', 'marker'])
     })
 
     it('counts a code of another standard by its value', () => {
@@ -160,7 +160,7 @@ describe('announcing the events under the cursor', () => {
         const resource = recording()
         announcer.announce(resource, 16, cursorEventMatcher(SEIZURES, null))
         announcer.refresh(cursorEventMatcher(SEIZURES, index))
-        resource.events = resource.events.filter(e => e.id !== 'spread')
+        resource.visibleEvents = resource.visibleEvents.filter(e => e.id !== 'spread')
         announcer.refresh()
         expect(details().map(d => d.eventIds)).toEqual([['spread'], ['onset', 'spread'], ['onset']])
     })

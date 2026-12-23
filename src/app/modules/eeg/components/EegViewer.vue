@@ -1758,7 +1758,9 @@ export default defineComponent({
                 return finding
             }
             const group = nextFindingGroup(
-                this.RESOURCE.events.map(event => codesOf(event)[HED_STANDARD]).filter(value => value !== undefined)
+                // Over every annotation set, so a new group is not taken for one of another annotator.
+                this.RESOURCE.annotationSets.flatMap(set => set.events)
+                    .map(event => codesOf(event)[HED_STANDARD]).filter(value => value !== undefined)
             )
             const grouped = group === null ? null : groupedFindingCode(finding, group, index, policy)
             if (grouped === null) {
@@ -2549,7 +2551,7 @@ export default defineComponent({
                 position: [pointer.clientX - area.left, area.bottom - pointer.clientY],
                 props: {
                     id: event.id,
-                    locked: event.locked,
+                    locked: !this.RESOURCE.isAnnotationEditable(event),
                     name: eventDisplayName(event, this.SETTINGS.annotations.classes, label => this.$t(label)),
                 },
                 target: 'annotation',
@@ -2741,7 +2743,7 @@ export default defineComponent({
         // Add property update handlers
         this.RESOURCE.onPropertyChange('activeMontage', this.activeMontageChanged, this.ID)
         this.RESOURCE.onPropertyChange('displayViewStart', this.viewStartUpdated, this.ID)
-        this.RESOURCE.onPropertyChange('events', this.refreshCursorEvents, this.ID)
+        this.RESOURCE.onPropertyChange(['annotationSets', 'events'], this.refreshCursorEvents, this.ID)
         this.RESOURCE.onPropertyChange('isActive', () => {
             if (!this.RESOURCE.isActive) {
                 // Remove all event listeners before the resource becomes null.

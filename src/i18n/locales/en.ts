@@ -7,6 +7,7 @@
 
 import locAccSynthesisTool from "./en/AccSynthesisTool.json"
 import locApp from "./en/App.json"
+import locAppMenubar from "./en/AppMenubar.json"
 import locBiosignalAnnotationSidebar from "./en/BiosignalAnnotationSidebar.json"
 import locDatasetDialog from "./en/DatasetDialog.json"
 import locDefaultFooter from "./en/DefaultFooter.json"
@@ -32,6 +33,7 @@ const messagesEN = {
     components: {
         AccSynthesisTool: locAccSynthesisTool,
         App: locApp,
+        AppMenubar: locAppMenubar,
         BiosignalAnnotationSidebar: locBiosignalAnnotationSidebar,
         DatasetDialog: locDatasetDialog,
         DefaultFooter: locDefaultFooter,
