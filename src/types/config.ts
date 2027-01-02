@@ -433,6 +433,26 @@ export type InterfaceModuleConfig = SafeObject & {
      */
     settings?: SafeObject
 }
+/** One row of a list in an instructions section: a name, icon or keys, and what it does. */
+export type InstructionsItem = {
+    /** Name of an entry in the module's `hotkeys` setting; its key is shown, or the row left out if it has none. */
+    hotkey?: string
+    /** Name of the icon the described control carries. */
+    icon?: string
+    /** Alternative key combinations, the keys of each joined with a plus sign, such as `Shift+A`. */
+    keys?: string[]
+    /** Name of the control or concept the row describes. */
+    term?: string
+    /** Description, translated when shown. */
+    text: string
+}
+/** A titled part of a module's instructions. The items are listed after the paragraphs. */
+export type InstructionsSection = {
+    items?: InstructionsItem[]
+    /** Paragraphs of plain text, each translated when shown. */
+    paragraphs?: string[]
+    title: string
+}
 export type InterfaceModuleSchema = SafeObject & {
     /** Module name. */
     module: string
@@ -440,8 +460,8 @@ export type InterfaceModuleSchema = SafeObject & {
     controls: ControlElement[]
     /** Instructions for the usage of this module. */
     instructions: {
-        /** The actual instructions content as markdown. */
-        content: string
+        /** The instructions in the order shown. A module with none has no tab in the instructions dialog. */
+        content: InstructionsSection[]
         /** Short description of the module. */
         description: string
         /** Label variants for the instructions. */

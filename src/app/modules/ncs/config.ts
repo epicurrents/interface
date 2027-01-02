@@ -43,7 +43,7 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
         },
     ],
     instructions: {
-        content: '',
+        content: [],
         description: 'NCS module instructions.',
         label: {
             full: 'Nerve Conduction Studies',

@@ -14,6 +14,7 @@ import type {
     SettingsValue,
 } from '@epicurrents/core/types'
 import { EegRecording } from '@epicurrents/eeg-module'
+import { instructions } from './instructions'
 import { TREND_REGISTRY } from './trends'
 import { type EegInterfaceSettings } from './types'
 import type { InterfaceModuleSchema, InterfaceSettingsDropdownOption } from '#types/config'
@@ -151,8 +152,8 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
     controls: [
     ],
     instructions: {
-        content: '',
-        description: 'EEG module instructions.',
+        content: instructions,
+        description: 'Viewing, measuring and annotating EEG recordings.',
         label: {
             full: 'Electroencephalography',
             short: 'EEG',

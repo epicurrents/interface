@@ -1,102 +1,24 @@
 <template>
-    <wa-dialog ref="dialog"
-        class="epicv-dialog"
+    <wa-dialog class="epicv-dialog"
         :label="$t('Instructions')"
-        :style="`--width:90vw;`"
+        :style="`--width:60rem;`"
     >
-        <wa-tab-group>
-            <wa-tab panel="general">{{ $t('General')}}</wa-tab>
-            <wa-tab v-for="(tab, idx) of sections" :key="`instructions-tab-${idx}`"
-                :panel="tab.module"
+        <wa-tab-group @wa-after-hide.stop="">
+            <wa-tab v-for="tab of tabs" :key="`instructions-tab-${tab.name}`"
+                :panel="tab.name"
+                slot="nav"
             >
-                {{ $t(tab.label.short) }}
+                {{ $t(tab.label) }}
             </wa-tab>
-            <wa-tab-panel name="general">
-                <wa-callout>
-                    <p>{{
-                        $t(
-                            `Below are general use instructions. ` +
-                            `Feature-specific instructions can be found in their respective tabs.`
-                        )
-                    }}</p>
-                </wa-callout>
-                <wa-divider></wa-divider>
-                <h3>{{ $t('Preferences') }}</h3>
-                <p>{{ $t(`You can change the application preferences in the Settings menu.`) }}</p>
-                <p>{{
-                    $t(
-                        `On he menu bar on top of the page, select Settings > User preferences. ` +
-                        `The settings are divided into general application settings and module-specific settings, ` +
-                        `each having their own tab.`
-                    )
-                }}</p>
-                <p>
-                    {{
-                        $t(
-                            `Many of the settings can be changed on-the-fly, while others require a page reload to ` +
-                            `take effect. ` +
-                            `Settings that require a page reload are marked with an orange rotating arrow `
-                        )
-                    }}
-                    <app-icon name="undo" class="inline"></app-icon>.
-                    {{
-                        $t(
-                            `You will be prompted to reload the page after changing any of these settings. ` +
-                            `Note that the reload will reset the application state, meaning that you may have to ` +
-                            `reopen any resources you were working with.`
-                        )
-                    }}
-                </p>
-                <h4>{{ $t(`Saving and clearing settings`) }}</h4>
-                <p>{{
-                    $t(
-                        `Changed settings are saved into the browsers session storage, which survives page reloads. ` +
-                        `If you want settings to be saved across browser tabs and sessions, you can opt to save them ` +
-                        `into a cookie (browser local storage). ` +
-                        `The cookie can be cleared by switching this feature off.`
-                    )
-                }}</p>
-                <h4>{{ $t(`Hotkey actions`) }}</h4>
-                <p>{{
-                    $t(
-                        `The application and its modules support a variety of hotkey actions. ` +
-                        `If you don't want these actions to be triggered by accident, you can require the use of the ` +
-                        `Alt (Windows) / Opt (Mac) key to be pressed simultaneously.`
-                    )
-                }}</p>
-                <h4>{{ $t(`Interface language`) }}</h4>
-                <p>{{
-                    $t(`TBA`)
-                }}</p>
-                <h4>{{ $t(`Screen calibration`) }}</h4>
-                <p>{{
-                    $t(
-                        `Many biological signals are expected to be viewed at standard calibrations. ` +
-                        `Since a JavaScript application cannot get accurate information about the screen that is ` +
-                        `used, this calibration must be done manually. ` +
-                        `To calibrate the screen, drag the right end of the ruler until the ruler is 10 cm / 4 ` +
-                        `inches long. ` +
-                        `The screen is expected to have a 1:1 pixel ratio and the same value is also used for ` +
-                        `vertical scaling.`
-                    )
-                }}</p>
-                <p>{{
-                    $t(
-                        `To calibrate the screen, drag the right end of the ruler until the ruler is 10 cm / 4 ` +
-                        `inches long. ` +
-                        `The screen is expected to have a 1:1 pixel aspect ratio and the same value is also used for ` +
-                        `vertical scaling.`
-                    )
-                }}</p>
-            </wa-tab-panel>
-            <wa-tab-panel v-for="(tab, idx) of sections" :key="`instructions-panel-${idx}`"
-                :name="tab.module"
+            <wa-tab-panel v-for="tab of tabs" :key="`instructions-panel-${tab.name}`"
+                :name="tab.name"
             >
-                <wa-callout v-if="tab.description">
-                    <p>{{ $t(tab.description) }}</p>
-                </wa-callout>
-                <wa-divider></wa-divider>
-                <div>{{ tab.content }}</div>
+                <wa-scroller orientation="vertical">
+                    <wa-callout v-if="tab.description">
+                        <p>{{ $t(tab.description) }}</p>
+                    </wa-callout>
+                    <instructions-content :hotkeys="tab.hotkeys" :sections="tab.content"></instructions-content>
+                </wa-scroller>
             </wa-tab-panel>
         </wa-tab-group>
     </wa-dialog>
@@ -104,44 +26,55 @@
 
 <script lang="ts">
 /**
- * This component provides instructions on how to use the application.
+ * This component provides instructions on how to use the application: a general tab, and one for each active module
+ * that has instructions of its own.
  */
-import { defineComponent, ref, Ref, reactive } from "vue"
+import { defineComponent } from "vue"
 import { T } from "#i18n"
 import { useStore } from "vuex"
-import { useContext } from "../config"
+import { useContext } from "#config"
+import InstructionsContent from "#app/InstructionsContent.vue"
+import { instructions } from "#app/instructions"
+import type { InstructionsSection, InterfaceModuleSchema } from "#types/config"
+
+type InstructionsTab = {
+    content: InstructionsSection[]
+    description: string
+    hotkeys?: InstanceType<typeof InstructionsContent>['$props']['hotkeys']
+    label: string
+    name: string
+}
 
 export default defineComponent({
     name: 'AppInstructions',
     components: {
-    },
-    props: {
+        InstructionsContent,
     },
     setup () {
         const store = useStore()
-        const infoOpen = reactive({} as { [name: string]: boolean })
-        /** Map of module names and settings that can be saved by the user. */
-        const sections = [] as any
+        const tabs = [{
+            content: instructions,
+            description: 'How to use the application in general. Each type of study has its own instructions on its tab.',
+            label: 'General',
+            name: 'general',
+        }] as InstructionsTab[]
         for (const mod of store.state.INTERFACE.modules.keys()) {
-            const { SCHEMAS } = useContext(store, mod)
-            if (!SCHEMAS?.instructions) {
+            const { SCHEMAS, SETTINGS } = useContext(store, mod)
+            const schema = SCHEMAS as Partial<InterfaceModuleSchema> | undefined
+            if (!schema?.module || !schema.instructions?.content.length) {
                 continue
             }
-            const schemaProps = {
-                module: SCHEMAS.module,
-                ...SCHEMAS.instructions,
-            }
-            sections.push(schemaProps)
+            tabs.push({
+                content: schema.instructions.content,
+                description: schema.instructions.description,
+                hotkeys: SETTINGS.hotkeys as InstructionsTab['hotkeys'],
+                label: schema.instructions.label.short,
+                name: schema.module,
+            })
         }
-        // DOM
-        const dialog = ref<HTMLDivElement>() as Ref<any>
         return {
-            infoOpen,
-            sections,
-            dialog,
+            tabs,
         }
-    },
-    watch: {
     },
     methods: {
         /**
@@ -152,23 +85,6 @@ export default defineComponent({
         $t: function (key: string, params = {}, capitalized = false) {
             return T(key, this.$options.name, params, capitalized)
         },
-        closeDialog (event: Event) {
-            event.preventDefault()
-            this.$emit('close')
-        },
-        overlayClicked () {
-            this.$emit('close')
-        },
-        toggleInfo (field: string, value?: boolean) {
-            if (value !== undefined) {
-                this.infoOpen[field] = value
-            } else if (!this.infoOpen[field]) {
-                // If false or doesn't exist yet.
-                this.infoOpen[field] = true
-            } else {
-                this.infoOpen[field] = false
-            }
-        },
     },
     beforeMount () {
         // Add component styles to shadow root
@@ -177,35 +93,39 @@ export default defineComponent({
             { component: this.$options.name, styles: this.$options.__scopeId }
         )
     },
-    mounted () {
-        this.dialog.addEventListener('sl-request-close', this.closeDialog)
-    },
-    beforeUnmount () {
-        this.dialog.removeEventListener('sl-request-close', this.closeDialog)
-    },
 })
 </script>
 
 <style scoped>
-[data-component="app-instructions"] {
-    position: absolute;
-    inset: 0;
-    background-color: var(--epicv-background-overlay);
-    z-index: 500;
+/* Held to the top rather than centred, so the dialog does not move when a tab of another height is chosen. */
+.epicv-dialog::part(dialog) {
+    margin-block: 5vh auto;
+    max-height: 90vh;
 }
-[data-component="app-instructions"] sl-alert::part(message) {
-    font-size: 1rem;
+.epicv-dialog::part(body) {
+    padding-right: 0.5rem;
 }
-[data-component="app-instructions"] h3 {
-    color: var(--epicv-text-emphasis);
+/*
+ * The open tab's scroller is sized by the application's dialog rules (App.vue), which need every layer between the
+ * dialog body and the scroller to be a flex item allowed to shrink: here the tab group and the active panel.
+ */
+.epicv-dialog wa-tab-group,
+.epicv-dialog wa-tab-group::part(base),
+.epicv-dialog wa-tab-group::part(body),
+.epicv-dialog wa-tab-panel[active],
+.epicv-dialog wa-tab-panel::part(base) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
 }
-[data-component="app-instructions"] h4 {
-    color: var(--epicv-text-emphasis);
-    font-size: 1.1rem;
-    font-weight: 400;
-    margin-top: 1.5rem;
+.epicv-dialog wa-tab-panel::part(base) {
+    padding: 1rem 0 0.5rem 0;
 }
-[data-component="app-instructions"] p {
-    line-height: 1.25rem;
+.epicv-dialog wa-callout {
+    margin-bottom: 1rem;
+}
+.epicv-dialog wa-callout p {
+    margin: 0;
 }
 </style>

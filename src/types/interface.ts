@@ -13,7 +13,7 @@ import type {
     SettingsValue,
 } from '@epicurrents/core/types'
 import { TranslateResult } from 'vue-i18n'
-import { InterfaceSettingsCommon } from './config'
+import { InstructionsSection, InterfaceSettingsCommon } from './config'
 import { ResourceModuleContext } from '../store'
 
 export type ContextMenuContext = {
@@ -114,8 +114,8 @@ export type InterfaceSchema = SafeObject & {
     controls: ControlElement[]
     /** Instruction screen definitions. */
     instructions: {
-        /** HTML content of the instructions. */
-        content: string
+        /** The instructions in the order shown. A module with none has no tab in the instructions dialog. */
+        content: InstructionsSection[]
         /** A short description shown below the tab row. */
         description: string
         /** Label to display in the instructions modal. */

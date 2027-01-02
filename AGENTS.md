@@ -448,6 +448,14 @@ Handlers currently take no arguments and re-read through `getFieldValue` when th
 
 The `ID` field is consumed by `RESOURCE.onPropertyChange(field, handler, ID)` — when a component unmounts it passes `ID` to `removeAllEventListeners(ID)` to clean up all subscriptions at once without tracking individual handlers.
 
+### Instructions dialog
+
+[AppInstructions.vue](src/app/AppInstructions.vue) shows a general tab from [src/app/instructions.ts](src/app/instructions.ts) and one tab for each registered module whose `schemas.instructions.content` has sections. A module keeps its sections in a file beside its configuration, as the [EEG module](src/app/modules/eeg/instructions.ts) does; one with an empty list gets no tab. The content is data rather than markup: a section has paragraphs and items, and an item names an icon, a term, keys or a `hotkey`.
+
+- Name a hotkey through `hotkey`, an entry of the module's `hotkeys` setting, rather than writing its key out, so that the key shown is the one the deployment configured.
+- The texts are translation keys looked up under `AppInstructions`, so they cannot carry the characters vue-i18n reads as syntax in a message (`{`, `}`, `@` and `|`) once a locale has an entry for them.
+- Update the module's instructions together with a change to its controls, mouse actions or hotkeys. [instructions.test.ts](tests/instructions.test.ts) checks that the icons and hotkeys named exist, not that the descriptions are true.
+
 ### Component state is declared in `setup()`, never in `data()`
 
 Components are `defineComponent` objects whose `setup()` creates the local state as `ref`s and returns it together with the context: `return { busy, rows, ...useEegContext(store, SCOPE) }`. `computed`, `watch`, `methods` and the lifecycle hooks stay as component options and read or assign that state through `this`, which unwraps the refs. A component declares no `data()` option, including one with no context to return — such a component gets a `setup()` that returns only its refs.

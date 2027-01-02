@@ -43,7 +43,7 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
         },
     ],
     instructions: {
-        content: '',
+        content: [],
         description: 'EMG module instructions.',
         label: {
             full: 'Electromyography',

@@ -14,6 +14,7 @@ import type { SettingsColor, SettingsValue } from '@epicurrents/core/types'
 import type { DropdownGroup, DropdownItem } from '#types/interface'
 import type { InterfaceModuleSchema } from '#types/config'
 import { getInputForSetting, getSettingForInput } from '#config'
+import { instructions } from './instructions'
 
 export const schemas: InterfaceModuleSchema = safeObjectFrom({
     module: 'acc',
@@ -42,8 +43,8 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
         },
     ],
     instructions: {
-        content: '',
-        description: 'ACC module instructions.',
+        content: instructions,
+        description: 'Viewing accelerometry recordings, such as tremor and movement measurements.',
         label: {
             full: 'Accelerometry',
             short: 'Accelerometry',
