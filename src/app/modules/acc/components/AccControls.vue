@@ -81,8 +81,9 @@ export default defineComponent({
                 width: '7rem',
             },
             //////////////////      FILTERS      //////////////////
+            // Named by the end of the band each one cuts, as in the EEG controls: Low is the high-pass filter.
             {
-                id: 'lowpass-filter',
+                id: 'highpass-filter',
                 groups: [] as DropdownGroup[],
                 joinLeft: true,
                 label: T('Low', 'AccControls'),
@@ -94,7 +95,7 @@ export default defineComponent({
                 width: '6.5rem',
             },
             {
-                id: 'highpass-filter',
+                id: 'lowpass-filter',
                 groups: [] as DropdownGroup[],
                 joinLeft: true,
                 label: T('High', 'AccControls'),
