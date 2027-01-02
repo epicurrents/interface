@@ -31,7 +31,7 @@ export function useBiosignalKeyboard (
     settings: KeyboardSettings,
     /** Getter for keys that should be ignored (e.g. browser shortcuts). */
     reservedKeys: () => string[],
-    /** Getter for the hotkeyAltOrOpt setting. */
+    /** Getter for the hotkeyAltOrOpt setting, whether a hotkey only triggers with Alt (Opt on a Mac) held. */
     hotkeyAltOrOpt: () => boolean,
     /** Called after cancelHotkeyEvents() when Escape is pressed. */
     onEscape: () => void,
@@ -57,7 +57,8 @@ export function useBiosignalKeyboard (
         if (reservedKeys().includes(event.key)) {
             return
         }
-        if ((hotkeyAltOrOpt() && event.altKey) || !event.altKey) {
+        // Alt is held exactly when the setting asks for it: without the setting, Alt combinations are the browser's.
+        if (event.altKey === hotkeyAltOrOpt()) {
             for (const key of hotkeyKeys) {
                 const hotkey = settings.hotkeys[key]
                 if (!hotkey) {

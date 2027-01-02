@@ -43,6 +43,15 @@ describe('hotkey matching', () => {
         expect(pressed({ code: 'Digit1', key: '+', shiftKey: true })).toEqual(['userMontage1'])
     })
 
+    it('starts nothing without Alt when every hotkey takes Alt', () => {
+        expect(pressed({ code: 'Digit1', key: '1' }, true)).toEqual([])
+        expect(pressed({ code: 'Digit1', key: '!', shiftKey: true }, true)).toEqual([])
+    })
+
+    it('leaves Alt combinations alone when hotkeys do not take Alt', () => {
+        expect(pressed({ altKey: true, code: 'Digit1', key: '1' })).toEqual([])
+    })
+
     it('keeps the two apart when every hotkey takes Alt', () => {
         expect(pressed({ altKey: true, code: 'Digit1', key: '¡' }, true)).toEqual(['montage1'])
         expect(pressed({ altKey: true, code: 'Digit1', key: '⁄', shiftKey: true }, true)).toEqual(['userMontage1'])

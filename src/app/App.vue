@@ -549,7 +549,7 @@ export default defineComponent({
                 this.cancelHotkeyEvents()
             } else if (this.SETTINGS.reservedKeys.includes(event.key)) {
                 return
-            } else if ((this.SETTINGS.hotkeyAltOrOpt && event.altKey) || !event.altKey) {
+            } else if (event.altKey === this.SETTINGS.hotkeyAltOrOpt) {
                 for (const key in this.hotkeyEvents) {
                     if (Object.keys(this.SETTINGS.hotkeys).includes(key)) {
                         const hotkey = this.SETTINGS.hotkeys[key]

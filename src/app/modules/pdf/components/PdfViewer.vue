@@ -137,7 +137,7 @@ export default defineComponent({
             if (event.key === 'Escape') {
                 this.cancelHotkeyEvents()
                 this.hideAllOverlayElements()
-            } else if ((this.$store.state.INTERFACE.app.hotkeyAltOrOpt && event.altKey) || !event.altKey) {
+            } else if (event.altKey === this.$store.state.INTERFACE.app.hotkeyAltOrOpt) {
                 for (const key in this.hotkeyEvents) {
                     if (Object.keys(this.hotkeys).includes(key)) {
                         const hotkey = this.hotkeys[key as keyof typeof this.hotkeys]
