@@ -46,7 +46,7 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
         description: 'ACC module instructions.',
         label: {
             full: 'Accelerometry',
-            short: 'ACC',
+            short: 'Accelerometry',
         },
     },
     settings: {
@@ -107,7 +107,7 @@ export const schemas: InterfaceModuleSchema = safeObjectFrom({
         ],
         label: {
             full: 'Accelerometry',
-            short: 'ACC',
+            short: 'Accelerometry',
         },
     },
     getInputForSetting: (

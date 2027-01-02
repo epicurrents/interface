@@ -98,7 +98,7 @@ export const runtime = {
     moduleName: {
         code: 'acc',
         full: 'Accelerometry',
-        short: 'ACC',
+        short: 'Accelerometry',
     },
     cursorToolActive: null as string | null,
     openSidebar: null as string | null,
