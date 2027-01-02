@@ -301,12 +301,9 @@ export default defineComponent({
             ]
         }
         fileMenu.items.push(...exportTargetItems())
-        // Connector.
+        // Connector. The id marks where `refreshExportTargets` inserts the export-target section.
         fileMenu.items.push({
-            id: 'connectors-divider',
-            type: 'divider',
-        })
-        fileMenu.items.push({
+            id: 'connectors-header',
             label: T('Connectors', 'AppMenubar'),
             type: 'header',
         })
@@ -935,7 +932,7 @@ export default defineComponent({
         refreshExportTargets () {
             const replaceSection = (items: any[]) => {
                 const kept = items.filter(item => item.group !== 'export-targets')
-                const at = kept.findIndex(item => item.id === 'connectors-divider')
+                const at = kept.findIndex(item => item.id === 'connectors-header')
                 kept.splice(at < 0 ? kept.length : at, 0, ...this.exportTargetItems())
                 return kept
             }
@@ -1086,7 +1083,19 @@ export default defineComponent({
     }
     [data-component="app-menubar"] :deep(h2) {
             height: 1.25rem;
-            line-height: 1rem;
+            /* The height less the 0.25em vertical paddings, which centers the text. */
+            line-height: calc(1.25rem - 0.5em);
+            /* A filled band sets section headers apart from the selectable items. The shadows carry it over the
+               menu's 0.25rem side padding, since the margins are set as important in the wa-dropdown shadow CSS. */
+            background-color: var(--epicv-background-highlight);
+            box-shadow: -0.25rem 0 var(--epicv-background-highlight), 0.25rem 0 var(--epicv-background-highlight);
+        }
+        /* A header that opens a menu sits flush with its top edge. The header's own margin cannot be changed from here
+           (see above), so a leading pseudo-element cancels it along with the menu's 0.25rem top padding. */
+        [data-component="app-menubar"] wa-dropdown:has(> wa-button + h2)::part(menu)::before {
+            content: '';
+            margin: -0.25rem 0 -0.25em;
+            font-size: var(--wa-font-size-smaller);
         }
         /* Headers slotted into a wa-dropdown-item's submenu don't get the styling that
            wa-dropdown applies to headers in its own #menu slot (its shadow CSS has
